@@ -60,3 +60,8 @@ select cron.schedule('football-' || j.job, j.cron, format($q$
     headers := jsonb_build_object('Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'ingest_cron_secret')),
     timeout_milliseconds := 150000) $q$, j.job))
 from (values ('daily','10 0 * * *'), ('today','*/30 * * * *'), ('details','15 * * * *'), ('backfill','45 */6 * * *')) j(job, cron);
+
+
+
+-- Provider switched to bigballsdata.com: the backfill job is no longer used
+select cron.unschedule('football-backfill');
