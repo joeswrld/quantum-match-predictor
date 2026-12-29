@@ -5,22 +5,14 @@ describe("ingestion mapping", () => {
   it("never turns a missing statistic into zero", () => {
     expect([num(null), num(""), num("x"), num("55%"), num(0)]).toEqual([null, null, null, 55, 0]);
   });
-  it("maps provider statuses", () => {
-    expect(["FT", "NS", "PST", "1H"].map(status)).toEqual([
-      "finished",
-      "scheduled",
-      "postponed",
-      "live",
-    ]);
+  it("normalises the live status", () => {
+    expect(["in_progress", "finished"].map(status)).toEqual(["live", "finished"]);
   });
-  it("rejects bad fixtures and removes duplicates", () => {
-    const f = {
-      fixture: { id: 1, date: "2026-12-29T15:00:00Z" },
-      teams: { home: { id: 1 }, away: { id: 2 } },
-    };
-    expect(valid(f)).toBe(true);
-    expect(valid({ ...f, fixture: { id: 1, date: "no" } })).toBe(false);
-    expect(valid({ ...f, teams: { home: { id: 1 }, away: {} } })).toBe(false);
-    expect(uniq([f, f], (x) => String(x.fixture.id))).toHaveLength(1);
+  it("rejects bad matches and removes duplicates", () => {
+    const m = { id: "a", kickoff_utc: "2026-12-29T15:00:00Z", home: { id: "h" }, away: { id: "w" } };
+    expect(valid(m)).toBe(true);
+    expect(valid({ ...m, kickoff_utc: "no" })).toBe(false);
+    expect(valid({ ...m, away: {} })).toBe(false);
+    expect(uniq([m, m], (x) => x.id)).toHaveLength(1);
   });
 });
