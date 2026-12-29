@@ -10,33 +10,219 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AboutRouteImport } from './routes/about'
+import { Route as PerformanceRouteImport } from './routes/performance'
+import { Route as QuantumRouteImport } from './routes/quantum'
+import { Route as SimulationRouteImport } from './routes/simulation'
+import { Route as TodayRouteImport } from './routes/today'
+import { Route as TomorrowRouteImport } from './routes/tomorrow'
+import { Route as VerificationRouteImport } from './routes/verification'
+import { Route as YesterdayRouteImport } from './routes/yesterday'
+import { Route as MatchesIndexRouteImport } from './routes/matches.index'
+import { Route as MatchesIdRouteImport } from './routes/matches.$id'
+import { Route as PlayersIndexRouteImport } from './routes/players.index'
+import { Route as PlayersIdRouteImport } from './routes/players.$id'
+import { Route as TeamsIndexRouteImport } from './routes/teams.index'
+import { Route as TeamsIdRouteImport } from './routes/teams.$id'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AboutRoute = AboutRouteImport.update({
+  id: '/about',
+  path: '/about',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PerformanceRoute = PerformanceRouteImport.update({
+  id: '/performance',
+  path: '/performance',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const QuantumRoute = QuantumRouteImport.update({
+  id: '/quantum',
+  path: '/quantum',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SimulationRoute = SimulationRouteImport.update({
+  id: '/simulation',
+  path: '/simulation',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TodayRoute = TodayRouteImport.update({
+  id: '/today',
+  path: '/today',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TomorrowRoute = TomorrowRouteImport.update({
+  id: '/tomorrow',
+  path: '/tomorrow',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VerificationRoute = VerificationRouteImport.update({
+  id: '/verification',
+  path: '/verification',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const YesterdayRoute = YesterdayRouteImport.update({
+  id: '/yesterday',
+  path: '/yesterday',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MatchesIndexRoute = MatchesIndexRouteImport.update({
+  id: '/matches/',
+  path: '/matches/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MatchesIdRoute = MatchesIdRouteImport.update({
+  id: '/matches/$id',
+  path: '/matches/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PlayersIndexRoute = PlayersIndexRouteImport.update({
+  id: '/players/',
+  path: '/players/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PlayersIdRoute = PlayersIdRouteImport.update({
+  id: '/players/$id',
+  path: '/players/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TeamsIndexRoute = TeamsIndexRouteImport.update({
+  id: '/teams/',
+  path: '/teams/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TeamsIdRoute = TeamsIdRouteImport.update({
+  id: '/teams/$id',
+  path: '/teams/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/about': typeof AboutRoute
+  '/performance': typeof PerformanceRoute
+  '/quantum': typeof QuantumRoute
+  '/simulation': typeof SimulationRoute
+  '/today': typeof TodayRoute
+  '/tomorrow': typeof TomorrowRoute
+  '/verification': typeof VerificationRoute
+  '/yesterday': typeof YesterdayRoute
+  '/matches/$id': typeof MatchesIdRoute
+  '/players/$id': typeof PlayersIdRoute
+  '/teams/$id': typeof TeamsIdRoute
+  '/matches/': typeof MatchesIndexRoute
+  '/players/': typeof PlayersIndexRoute
+  '/teams/': typeof TeamsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/about': typeof AboutRoute
+  '/performance': typeof PerformanceRoute
+  '/quantum': typeof QuantumRoute
+  '/simulation': typeof SimulationRoute
+  '/today': typeof TodayRoute
+  '/tomorrow': typeof TomorrowRoute
+  '/verification': typeof VerificationRoute
+  '/yesterday': typeof YesterdayRoute
+  '/matches/$id': typeof MatchesIdRoute
+  '/players/$id': typeof PlayersIdRoute
+  '/teams/$id': typeof TeamsIdRoute
+  '/matches': typeof MatchesIndexRoute
+  '/players': typeof PlayersIndexRoute
+  '/teams': typeof TeamsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/about': typeof AboutRoute
+  '/performance': typeof PerformanceRoute
+  '/quantum': typeof QuantumRoute
+  '/simulation': typeof SimulationRoute
+  '/today': typeof TodayRoute
+  '/tomorrow': typeof TomorrowRoute
+  '/verification': typeof VerificationRoute
+  '/yesterday': typeof YesterdayRoute
+  '/matches/$id': typeof MatchesIdRoute
+  '/players/$id': typeof PlayersIdRoute
+  '/teams/$id': typeof TeamsIdRoute
+  '/matches/': typeof MatchesIndexRoute
+  '/players/': typeof PlayersIndexRoute
+  '/teams/': typeof TeamsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/about'
+    | '/performance'
+    | '/quantum'
+    | '/simulation'
+    | '/today'
+    | '/tomorrow'
+    | '/verification'
+    | '/yesterday'
+    | '/matches/$id'
+    | '/players/$id'
+    | '/teams/$id'
+    | '/matches/'
+    | '/players/'
+    | '/teams/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/'
+    | '/about'
+    | '/performance'
+    | '/quantum'
+    | '/simulation'
+    | '/today'
+    | '/tomorrow'
+    | '/verification'
+    | '/yesterday'
+    | '/matches/$id'
+    | '/players/$id'
+    | '/teams/$id'
+    | '/matches'
+    | '/players'
+    | '/teams'
+  id:
+    | '__root__'
+    | '/'
+    | '/about'
+    | '/performance'
+    | '/quantum'
+    | '/simulation'
+    | '/today'
+    | '/tomorrow'
+    | '/verification'
+    | '/yesterday'
+    | '/matches/$id'
+    | '/players/$id'
+    | '/teams/$id'
+    | '/matches/'
+    | '/players/'
+    | '/teams/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AboutRoute: typeof AboutRoute
+  PerformanceRoute: typeof PerformanceRoute
+  QuantumRoute: typeof QuantumRoute
+  SimulationRoute: typeof SimulationRoute
+  TodayRoute: typeof TodayRoute
+  TomorrowRoute: typeof TomorrowRoute
+  VerificationRoute: typeof VerificationRoute
+  YesterdayRoute: typeof YesterdayRoute
+  MatchesIdRoute: typeof MatchesIdRoute
+  PlayersIdRoute: typeof PlayersIdRoute
+  TeamsIdRoute: typeof TeamsIdRoute
+  MatchesIndexRoute: typeof MatchesIndexRoute
+  PlayersIndexRoute: typeof PlayersIndexRoute
+  TeamsIndexRoute: typeof TeamsIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +234,123 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/about': {
+      id: '/about'
+      path: '/about'
+      fullPath: '/about'
+      preLoaderRoute: typeof AboutRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/performance': {
+      id: '/performance'
+      path: '/performance'
+      fullPath: '/performance'
+      preLoaderRoute: typeof PerformanceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/quantum': {
+      id: '/quantum'
+      path: '/quantum'
+      fullPath: '/quantum'
+      preLoaderRoute: typeof QuantumRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/simulation': {
+      id: '/simulation'
+      path: '/simulation'
+      fullPath: '/simulation'
+      preLoaderRoute: typeof SimulationRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/today': {
+      id: '/today'
+      path: '/today'
+      fullPath: '/today'
+      preLoaderRoute: typeof TodayRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tomorrow': {
+      id: '/tomorrow'
+      path: '/tomorrow'
+      fullPath: '/tomorrow'
+      preLoaderRoute: typeof TomorrowRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/verification': {
+      id: '/verification'
+      path: '/verification'
+      fullPath: '/verification'
+      preLoaderRoute: typeof VerificationRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/yesterday': {
+      id: '/yesterday'
+      path: '/yesterday'
+      fullPath: '/yesterday'
+      preLoaderRoute: typeof YesterdayRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/matches/': {
+      id: '/matches/'
+      path: '/matches'
+      fullPath: '/matches/'
+      preLoaderRoute: typeof MatchesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/matches/$id': {
+      id: '/matches/$id'
+      path: '/matches/$id'
+      fullPath: '/matches/$id'
+      preLoaderRoute: typeof MatchesIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/players/': {
+      id: '/players/'
+      path: '/players'
+      fullPath: '/players/'
+      preLoaderRoute: typeof PlayersIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/players/$id': {
+      id: '/players/$id'
+      path: '/players/$id'
+      fullPath: '/players/$id'
+      preLoaderRoute: typeof PlayersIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/teams/': {
+      id: '/teams/'
+      path: '/teams'
+      fullPath: '/teams/'
+      preLoaderRoute: typeof TeamsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/teams/$id': {
+      id: '/teams/$id'
+      path: '/teams/$id'
+      fullPath: '/teams/$id'
+      preLoaderRoute: typeof TeamsIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AboutRoute: AboutRoute,
+  PerformanceRoute: PerformanceRoute,
+  QuantumRoute: QuantumRoute,
+  SimulationRoute: SimulationRoute,
+  TodayRoute: TodayRoute,
+  TomorrowRoute: TomorrowRoute,
+  VerificationRoute: VerificationRoute,
+  YesterdayRoute: YesterdayRoute,
+  MatchesIdRoute: MatchesIdRoute,
+  PlayersIdRoute: PlayersIdRoute,
+  TeamsIdRoute: TeamsIdRoute,
+  MatchesIndexRoute: MatchesIndexRoute,
+  PlayersIndexRoute: PlayersIndexRoute,
+  TeamsIndexRoute: TeamsIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

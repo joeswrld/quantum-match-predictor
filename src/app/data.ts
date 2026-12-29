@@ -1,0 +1,150 @@
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import type { Tables } from "@/integrations/supabase/types";
+
+export type Team = Tables<"teams">;
+export type Player = Tables<"players">;
+export type Stat = Tables<"statistics">;
+type Fx = Tables<"fixtures">;
+export type Match = Fx & {
+  home?: Team | undefined;
+  away?: Team | undefined;
+  result?: Tables<"match_results"> | undefined;
+  prediction?: Tables<"predictions"> | undefined;
+};
+
+const names = [
+  "teams",
+  "players",
+  "fixtures",
+  "match_results",
+  "predictions",
+  "statistics",
+  "simulations",
+  "verification_records",
+  "quantum_experiments",
+  "model_performance",
+] as const;
+type Raw = { [K in (typeof names)[number]]: Tables<K>[] };
+
+/** Demo rows exist only in the browser and are used only when no fixtures are stored. */
+function demo(): Raw {
+  const base = { is_demo: true, data_source: "demo" };
+  const teams = ["Harbour", "Savanna", "Plateau", "Delta", "Coast", "Summit"].map((n, i) => ({
+    ...base,
+    id: `t${i}`,
+    name: `Demo ${n} FC`,
+    short_name: n,
+    country: "Demo",
+    competition: i < 4 ? "Demo League" : "Demo Cup",
+  }));
+  const players = teams.flatMap((t, i) =>
+    ["Forward", "Midfielder"].map((p, j) => ({
+      ...base,
+      id: `p${i}${j}`,
+      name: `Demo ${p} ${i + 1}`,
+      position: p,
+      current_team_id: t.id,
+      jersey_number: 9 - j,
+    })),
+  );
+  const fixtures: unknown[] = [],
+    match_results: unknown[] = [],
+    predictions: unknown[] = [];
+  [-3, -2, -1, -1, -1, 0, 0, 0, 1, 1, 1, 3].forEach((d, i) => {
+    const at = new Date();
+    at.setDate(at.getDate() + d);
+    at.setHours(13 + (i % 3) * 2, 0, 0, 0);
+    const h = i % 6,
+      a = (i + 1 + (i % 3)) % 6,
+      id = `f${i}`;
+    fixtures.push({
+      ...base,
+      id,
+      kickoff_at: at.toISOString(),
+      competition: teams[h]!.competition,
+      status: d < 0 ? "finished" : "scheduled",
+      venue: "Demo Ground",
+      home_team_id: `t${h}`,
+      away_team_id: `t${a}`,
+    });
+    const ph = 0.3 + (i % 4) * 0.08,
+      pd = 0.27;
+    predictions.push({
+      ...base,
+      id: `pr${i}`,
+      fixture_id: id,
+      prediction_version_id: "demo",
+      generated_at: new Date(at.getTime() - 864e5).toISOString(),
+      probability_home: ph,
+      probability_draw: pd,
+      probability_away: 1 - ph - pd,
+      predicted_home_goals: 1 + (i % 4) * 0.3,
+      predicted_away_goals: 0.7 + (i % 3) * 0.35,
+    });
+    if (d < 0)
+      match_results.push({
+        ...base,
+        id: `r${i}`,
+        fixture_id: id,
+        home_score: (i * 2) % 4,
+        away_score: i % 3,
+      });
+  });
+  const statistics = [
+    ...teams.map((t, i) => ({ t: t.id, p: null, k: "possession", v: 44 + i * 3 })),
+    ...teams.map((t, i) => ({ t: t.id, p: null, k: "shots_on_target", v: 3 + (i % 4) })),
+    ...players.map((p, i) => ({ t: p.current_team_id, p: p.id, k: "goals", v: i % 5 })),
+    ...players.map((p, i) => ({ t: p.current_team_id, p: p.id, k: "minutes", v: 450 + i * 30 })),
+  ].map((s, i) => ({
+    ...base,
+    id: `s${i}`,
+    team_id: s.t,
+    player_id: s.p,
+    fixture_id: null,
+    statistic_key: s.k,
+    value: s.v,
+  }));
+  return {
+    teams,
+    players,
+    fixtures,
+    match_results,
+    predictions,
+    statistics,
+    simulations: [],
+    verification_records: [],
+    quantum_experiments: [],
+    model_performance: [],
+  } as unknown as Raw;
+}
+
+async function load() {
+  const res = await Promise.all(
+    names.map((n) =>
+      supabase.from(n).select("*").order("created_at", { ascending: false }).limit(1000),
+    ),
+  );
+  const failed = res.find((r) => r.error);
+  if (failed?.error) throw new Error(failed.error.message);
+  let raw = Object.fromEntries(names.map((n, i) => [n, res[i]?.data ?? []])) as unknown as Raw;
+  const isDemo = raw.fixtures.length === 0;
+  if (isDemo) raw = demo();
+  const teams = new Map(raw.teams.map((t) => [t.id, t]));
+  const results = new Map(raw.match_results.map((r) => [r.fixture_id, r]));
+  const matches: Match[] = raw.fixtures
+    .map((f) => ({
+      ...f,
+      home: teams.get(f.home_team_id),
+      away: teams.get(f.away_team_id),
+      result: results.get(f.id),
+      // latest prediction issued before kickoff, so later runs never count towards accuracy
+      prediction: raw.predictions
+        .filter((p) => p.fixture_id === f.id && p.generated_at < f.kickoff_at)
+        .sort((a, b) => b.generated_at.localeCompare(a.generated_at))[0],
+    }))
+    .sort((a, b) => a.kickoff_at.localeCompare(b.kickoff_at));
+  return { ...raw, matches, isDemo };
+}
+export type Data = Awaited<ReturnType<typeof load>>;
+export const useData = () => useQuery({ queryKey: ["football"], queryFn: load, staleTime: 60_000 });
