@@ -84,6 +84,12 @@ export function Page({ title, children }: { title: string; children: (d: Data) =
               shown here are invented and are not real predictions.
             </p>
           )}
+          {!data.isDemo && data.updatedAt && (
+            <p className="text-xs text-muted-foreground">
+              Source: {[...new Set(data.fixtures.map((f) => f.data_source))].join(", ")}. Last
+              updated {new Date(data.updatedAt).toLocaleString()}.
+            </p>
+          )}
           {children(data)}
         </>
       )}

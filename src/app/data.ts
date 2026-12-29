@@ -119,15 +119,41 @@ function demo(): Raw {
   } as unknown as Raw;
 }
 
+/** Reads every page of a query, since the API returns at most 1000 rows at a time. */
+async function all(table: (typeof names)[number]) {
+  const rows: unknown[] = [];
+  for (let from = 0; from < 20000; from += 1000) {
+    let q = supabase.from(table).select("*").order("id");
+    if (table === "fixtures") {
+      const day = 864e5;
+      if (table === "fixtures")
+        q = q
+          .gte("kickoff_at", new Date(Date.now() - 30 * day).toISOString())
+          .lte("kickoff_at", new Date(Date.now() + 14 * day).toISOString());
+    }
+    const { data, error } = await q.range(from, from + 999);
+    if (error) throw new Error(error.message);
+    rows.push(...data);
+    if (data.length < 1000) break;
+  }
+  return rows;
+}
+
 async function load() {
+  const paged = new Set<string>(["teams", "players", "fixtures", "match_results"]);
   const res = await Promise.all(
-    names.map((n) =>
-      supabase.from(n).select("*").order("created_at", { ascending: false }).limit(1000),
-    ),
+    names.map(async (n) => {
+      if (paged.has(n)) return all(n);
+      const { data, error } = await supabase
+        .from(n)
+        .select("*")
+        .order("created_at", { ascending: false })
+        .limit(1000);
+      if (error) throw new Error(error.message);
+      return data;
+    }),
   );
-  const failed = res.find((r) => r.error);
-  if (failed?.error) throw new Error(failed.error.message);
-  let raw = Object.fromEntries(names.map((n, i) => [n, res[i]?.data ?? []])) as unknown as Raw;
+  let raw = Object.fromEntries(names.map((n, i) => [n, res[i]])) as unknown as Raw;
   const isDemo = raw.fixtures.length === 0;
   if (isDemo) raw = demo();
   const teams = new Map(raw.teams.map((t) => [t.id, t]));
@@ -144,7 +170,11 @@ async function load() {
         .sort((a, b) => b.generated_at.localeCompare(a.generated_at))[0],
     }))
     .sort((a, b) => a.kickoff_at.localeCompare(b.kickoff_at));
-  return { ...raw, matches, isDemo };
+  const updatedAt = raw.fixtures
+    .map((f) => f.updated_at)
+    .sort()
+    .at(-1);
+  return { ...raw, matches, isDemo, updatedAt };
 }
 export type Data = Awaited<ReturnType<typeof load>>;
 export const useData = () => useQuery({ queryKey: ["football"], queryFn: load, staleTime: 60_000 });
