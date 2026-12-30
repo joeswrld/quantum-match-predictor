@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
 
@@ -195,3 +196,39 @@ export const useRecords = <T>(
       return (data ?? []) as T[];
     },
   });
+type Score = { home_score: number; away_score: number };
+export type Live = {
+  id: string;
+  status: string;
+  live_home_score: number | null;
+  live_away_score: number | null;
+  match_results: Score | Score[] | null;
+};
+
+/** Scores for matches that kicked off in the last few hours, re-read every 30 seconds. */
+export const useLive = () =>
+  useQuery({
+    queryKey: ["live"],
+    refetchInterval: 30_000,
+    queryFn: async () => {
+      // the live score columns are newer than the generated database types
+      const { data, error } = await (supabase as unknown as SupabaseClient)
+        .from("fixtures")
+        .select("id,status,live_home_score,live_away_score,match_results(home_score,away_score)")
+        .gte("kickoff_at", new Date(Date.now() - 4 * 36e5).toISOString())
+        .lte("kickoff_at", new Date(Date.now() + 10 * 60e3).toISOString());
+      if (error) throw new Error(error.message);
+      return new Map((data as unknown as Live[]).map((f) => [f.id, f]));
+    },
+  });
+
+/** What a match card should show: the final score if there is one, else the running score. */
+export function scoreOf(m: Match, live?: Live) {
+  const final = [live?.match_results ?? m.result].flat()[0];
+  const playing = (live?.status ?? m.status) === "live" && !final;
+  return {
+    playing,
+    home: final?.home_score ?? (playing ? live?.live_home_score : undefined),
+    away: final?.away_score ?? (playing ? live?.live_away_score : undefined),
+  };
+}
