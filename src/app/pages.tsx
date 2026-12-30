@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
-import { useRecords, type Match, type Stat } from "./data";
+import { useRecords, type Match, type Stat, countryOf } from "./data";
 import { pct, poisson, score, simulate, wilson } from "./math";
 import { Bar, Card, Empty, Grid, Matches, Page, Stats, Table } from "./ui";
 
@@ -142,6 +142,7 @@ export const AllMatches = () => {
   const [q, setQ] = useState("");
   const [date, setDate] = useState("");
   const [league, setLeague] = useState("");
+  const [country, setCountry] = useState("");
   return (
     <Page title="All matches">
       {(d) => (
@@ -163,14 +164,31 @@ export const AllMatches = () => {
             />
             <select
               className={input}
+              aria-label="Country"
+              value={country}
+              onChange={(e) => {
+                setCountry(e.target.value);
+                setLeague("");
+              }}
+            >
+              <option value="">All countries</option>
+              {[...new Set(d.matches.map((m) => countryOf(m.competition)))].sort().map((c) => (
+                <option key={c}>{c}</option>
+              ))}
+            </select>
+            <select
+              className={input}
               aria-label="League"
               value={league}
               onChange={(e) => setLeague(e.target.value)}
             >
               <option value="">All leagues</option>
-              {[...new Set(d.matches.map((m) => m.competition))].map((c) => (
-                <option key={c}>{c}</option>
-              ))}
+              {[...new Set(d.matches.map((m) => m.competition))]
+                .filter((c) => !country || countryOf(c) === country)
+                .sort()
+                .map((c) => (
+                  <option key={c}>{c}</option>
+                ))}
             </select>
             <button
               className={input}
@@ -178,18 +196,20 @@ export const AllMatches = () => {
                 setQ("");
                 setDate("");
                 setLeague("");
+                setCountry("");
               }}
             >
               Clear filters
             </button>
           </div>
           <Timeline
-            key={[q, date, league].join("|")}
+            key={[q, date, country, league].join("|")}
             oneDay={!!date}
             list={d.matches.filter(
               (m) =>
                 `${title(m)} ${m.competition}`.toLowerCase().includes(q.toLowerCase()) &&
                 (!date || day(m.kickoff_at) === date) &&
+                (!country || countryOf(m.competition) === country) &&
                 (!league || m.competition === league),
             )}
           />
