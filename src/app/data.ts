@@ -126,10 +126,9 @@ async function all(table: (typeof names)[number]) {
     let q = supabase.from(table).select("*").order("id");
     if (table === "fixtures") {
       const day = 864e5;
-      if (table === "fixtures")
-        q = q
-          .gte("kickoff_at", new Date(Date.now() - 30 * day).toISOString())
-          .lte("kickoff_at", new Date(Date.now() + 14 * day).toISOString());
+      q = q
+        .gte("kickoff_at", new Date(Date.now() - 200 * day).toISOString())
+        .lte("kickoff_at", new Date(Date.now() + 90 * day).toISOString());
     }
     const { data, error } = await q.range(from, from + 999);
     if (error) throw new Error(error.message);
@@ -140,7 +139,7 @@ async function all(table: (typeof names)[number]) {
 }
 
 async function load() {
-  const paged = new Set<string>(["teams", "players", "fixtures", "match_results"]);
+  const paged = new Set<string>(["teams", "players", "fixtures", "match_results", "statistics"]);
   const res = await Promise.all(
     names.map(async (n) => {
       if (paged.has(n)) return all(n);
