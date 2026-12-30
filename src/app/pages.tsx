@@ -1,6 +1,8 @@
 import { Link } from "@tanstack/react-router";
-import { useState } from "react";
-import type { Data, Match } from "./data";
+import { useState, type ReactNode } from "react";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { supabase } from "@/integrations/supabase/client";
+import { useRecords, type Match, type Stat } from "./data";
 import { pct, poisson, score, simulate, wilson } from "./math";
 import { Bar, Card, Empty, Grid, Matches, Page, Stats, Table } from "./ui";
 
@@ -186,7 +188,7 @@ export const AllMatches = () => {
             oneDay={!!date}
             list={d.matches.filter(
               (m) =>
-                title(m).toLowerCase().includes(q.toLowerCase()) &&
+                `${title(m)} ${m.competition}`.toLowerCase().includes(q.toLowerCase()) &&
                 (!date || day(m.kickoff_at) === date) &&
                 (!league || m.competition === league),
             )}
@@ -197,8 +199,175 @@ export const AllMatches = () => {
   );
 };
 
-const teamStats = (d: Data, id: string) =>
-  d.statistics.filter((s) => s.team_id === id && !s.player_id);
+// these tables and views are newer than the generated database types
+const db = supabase as unknown as SupabaseClient;
+const label = (key: string) => key.replaceAll("_", " ");
+
+function Records<T>({
+  query,
+  children,
+}: {
+  query: { data?: T[] | undefined; error: Error | null };
+  children: (rows: T[]) => ReactNode;
+}) {
+  if (query.error) return <Empty>Could not load: {query.error.message}</Empty>;
+  if (!query.data)
+    return (
+      <p role="status" className="text-sm">
+        Loading…
+      </p>
+    );
+  return <>{children(query.data)}</>;
+}
+
+function MatchRecords({ m }: { m: Match }) {
+  const stats = useRecords<Stat>(["stats", m.id], () =>
+    db.from("statistics").select("*").eq("fixture_id", m.id).is("player_id", null),
+  );
+  const events = useRecords<{
+    id: number;
+    minute: number | null;
+    type: string;
+    detail: string | null;
+    team_id: string | null;
+    players: { name: string } | null;
+  }>(["events", m.id], () =>
+    db.from("match_events").select("*, players(name)").eq("fixture_id", m.id).order("minute"),
+  );
+  const lineups = useRecords<{ team_id: string; starters: { name: string }[] }>(
+    ["lineups", m.id],
+    () => db.from("lineups").select("*").eq("fixture_id", m.id),
+  );
+  const meetings = useRecords<{
+    id: string;
+    kickoff_at: string;
+    home_team_id: string;
+    home_score: number;
+    away_score: number;
+  }>(["h2h", m.id], () =>
+    db
+      .from("historical_matches")
+      .select("*")
+      .in("home_team_id", [m.home_team_id, m.away_team_id])
+      .in("away_team_id", [m.home_team_id, m.away_team_id])
+      .lt("kickoff_at", m.kickoff_at)
+      .order("kickoff_at", { ascending: false })
+      .limit(10),
+  );
+  const name = (id: string | null) =>
+    id === m.home_team_id
+      ? (m.home?.name ?? "Home")
+      : id === m.away_team_id
+        ? (m.away?.name ?? "Away")
+        : "–";
+  return (
+    <>
+      <Card title="Team comparison">
+        <Records query={stats}>
+          {(rows) => (
+            <Table
+              head={["Statistic", name(m.home_team_id), name(m.away_team_id)]}
+              rows={[...new Set(rows.map((r) => r.statistic_key))].map((k) => [
+                label(k),
+                ...[m.home_team_id, m.away_team_id].map(
+                  (t) => rows.find((r) => r.team_id === t && r.statistic_key === k)?.value ?? "–",
+                ),
+              ])}
+              empty="No statistics stored for this match."
+            />
+          )}
+        </Records>
+      </Card>
+      <Card title="Goals and events">
+        <Records query={events}>
+          {(rows) => (
+            <Table
+              head={["Minute", "Team", "Player", "Event"]}
+              empty="No events stored for this match."
+              rows={rows.map((e) => [
+                e.minute ?? "–",
+                name(e.team_id),
+                e.players?.name ?? "–",
+                e.detail ?? e.type,
+              ])}
+            />
+          )}
+        </Records>
+      </Card>
+      <Card title="Starting lineups">
+        <Records query={lineups}>
+          {(rows) => (
+            <Table
+              head={["Team", "Players"]}
+              empty="No lineups stored for this match."
+              rows={rows.map((l) => [name(l.team_id), l.starters.map((p) => p.name).join(", ")])}
+            />
+          )}
+        </Records>
+      </Card>
+      <Card title="Head to head">
+        <Records query={meetings}>
+          {(rows) => (
+            <Table
+              head={["Date", "Home", "Score", "Away"]}
+              empty="No earlier meetings stored."
+              rows={rows.map((r) => [
+                day(r.kickoff_at),
+                name(r.home_team_id),
+                `${r.home_score}-${r.away_score}`,
+                name(r.home_team_id === m.home_team_id ? m.away_team_id : m.home_team_id),
+              ])}
+            />
+          )}
+        </Records>
+      </Card>
+    </>
+  );
+}
+
+function TeamRecord({ id }: { id: string }) {
+  const record = useRecords<Record<string, number>>(["team", id], () =>
+    db.from("team_performance").select("*").eq("team_id", id),
+  );
+  return (
+    <Records query={record}>
+      {(rows) => (
+        <Table
+          head={["Statistic", "Value"]}
+          empty="No completed matches stored."
+          rows={Object.entries(rows[0] ?? {})
+            .filter(([k]) => k !== "team_id")
+            .map(([k, v]) => [label(k), v])}
+        />
+      )}
+    </Records>
+  );
+}
+
+function PlayerRecords({ id, matches }: { id: string; matches: Match[] }) {
+  const stats = useRecords<Stat>(["player", id], () =>
+    db
+      .from("statistics")
+      .select("*")
+      .eq("player_id", id)
+      .order("observed_at", { ascending: false })
+      .limit(1000),
+  );
+  return (
+    <Records query={stats}>
+      {(rows) => (
+        <Table
+          head={["Statistic", "Value", "Match"]}
+          empty="No player statistics stored yet."
+          rows={rows.map((s) => {
+            const m = matches.find((x) => x.id === s.fixture_id);
+            return [label(s.statistic_key), s.value, m ? matchLink(m) : "Older match"];
+          })}
+        />
+      )}
+    </Records>
+  );
+}
 
 export const MatchDetails = ({ id }: { id: string }) => (
   <Page title="Match details">
@@ -217,15 +386,6 @@ export const MatchDetails = ({ id }: { id: string }) => (
         h = p?.predicted_home_goals,
         a = p?.predicted_away_goals,
         model = h != null && a != null ? poisson(Number(h), Number(a)) : null;
-      const keys = [
-        ...new Set(
-          [...teamStats(d, m.home_team_id), ...teamStats(d, m.away_team_id)].map(
-            (s) => s.statistic_key,
-          ),
-        ),
-      ];
-      const val = (t: string, k: string) =>
-        teamStats(d, t).find((s) => s.statistic_key === k)?.value ?? "–";
       return (
         <>
           <Matches list={[m]} />
@@ -261,17 +421,7 @@ export const MatchDetails = ({ id }: { id: string }) => (
           ) : (
             <Empty>Expected goals are not available for this match.</Empty>
           )}
-          <Card title="Team comparison">
-            <Table
-              head={["Statistic", m.home?.name ?? "Home", m.away?.name ?? "Away"]}
-              rows={keys.map((k) => [
-                k.replaceAll("_", " "),
-                val(m.home_team_id, k),
-                val(m.away_team_id, k),
-              ])}
-              empty="No team statistics stored."
-            />
-          </Card>
+          <MatchRecords m={m} />
         </>
       );
     }}
@@ -295,7 +445,7 @@ export const Directory = ({ kind }: { kind: "teams" | "players" }) => {
             />
             {list.length ? (
               <div className="grid gap-2 sm:grid-cols-3">
-                {list.map((x) => (
+                {list.slice(0, 200).map((x) => (
                   <Link
                     key={x.id}
                     to={kind === "teams" ? "/teams/$id" : "/players/$id"}
@@ -357,11 +507,8 @@ export const TeamProfile = ({ id }: { id: string }) => (
             ]}
           />
           <Grid>
-            <Card title="Statistics">
-              <Table
-                head={["Statistic", "Value"]}
-                rows={teamStats(d, id).map((s) => [s.statistic_key.replaceAll("_", " "), s.value])}
-              />
+            <Card title="Record across stored matches">
+              <TeamRecord id={id} />
             </Card>
             <Card title="Squad">
               <Table
@@ -417,19 +564,7 @@ export const PlayerProfile = ({ id }: { id: string }) => (
             ]}
           />
           <Card title="Performance">
-            <Table
-              head={["Statistic", "Value", "Match"]}
-              rows={d.statistics
-                .filter((s) => s.player_id === id)
-                .map((s) => {
-                  const m = d.matches.find((x) => x.id === s.fixture_id);
-                  return [
-                    s.statistic_key.replaceAll("_", " "),
-                    s.value,
-                    m ? matchLink(m) : "Aggregate",
-                  ];
-                })}
-            />
+            <PlayerRecords id={id} matches={d.matches} />
           </Card>
         </>
       );
