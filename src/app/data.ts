@@ -27,7 +27,7 @@ const names = [
 ] as const;
 type Raw = { [K in (typeof names)[number]]: Tables<K>[] };
 
-/** Demo rows exist only in the browser and are used only when no fixtures are stored. */
+/** Sample rows, used only when VITE_DEMO_DATA is "true" and no fixtures are stored. */
 function demo(): Raw {
   const base = { is_demo: true, data_source: "demo" };
   const teams = ["Harbour", "Savanna", "Plateau", "Delta", "Coast", "Summit"].map((n, i) => ({
@@ -128,7 +128,11 @@ async function all(table: (typeof names)[number]) {
       const day = 864e5;
       q = q
         .gte("kickoff_at", new Date(Date.now() - 200 * day).toISOString())
-        .lte("kickoff_at", new Date(Date.now() + 90 * day).toISOString());
+        .lte("kickoff_at", new Date(Date.now() + 90 * day).toISOString())
+        // the worldwide feed is large, so only a few days of it are loaded
+        .or(
+          `data_source.eq.bigballsdata,and(kickoff_at.gte.${new Date(Date.now() - 3 * day).toISOString()},kickoff_at.lte.${new Date(Date.now() + 3 * day).toISOString()})`,
+        );
     }
     const { data, error } = await q.range(from, from + 999);
     if (error) throw new Error(error.message);
@@ -139,7 +143,7 @@ async function all(table: (typeof names)[number]) {
 }
 
 async function load() {
-  const paged = new Set<string>(["teams", "players", "fixtures", "match_results", "statistics"]);
+  const paged = new Set<string>(["teams", "players", "fixtures", "match_results"]);
   const res = await Promise.all(
     names.map(async (n) => {
       if (paged.has(n)) return all(n);
@@ -153,7 +157,7 @@ async function load() {
     }),
   );
   let raw = Object.fromEntries(names.map((n, i) => [n, res[i]])) as unknown as Raw;
-  const isDemo = raw.fixtures.length === 0;
+  const isDemo = import.meta.env["VITE_DEMO_DATA"] === "true" && raw.fixtures.length === 0;
   if (isDemo) raw = demo();
   const teams = new Map(raw.teams.map((t) => [t.id, t]));
   const results = new Map(raw.match_results.map((r) => [r.fixture_id, r]));
@@ -177,3 +181,17 @@ async function load() {
 }
 export type Data = Awaited<ReturnType<typeof load>>;
 export const useData = () => useQuery({ queryKey: ["football"], queryFn: load, staleTime: 60_000 });
+/** Records for one match, team or player, read on demand so large tables are never cut off. */
+export const useRecords = <T>(
+  key: string[],
+  read: () => PromiseLike<{ data: unknown; error: { message: string } | null }>,
+) =>
+  useQuery({
+    queryKey: ["records", ...key],
+    staleTime: 60_000,
+    queryFn: async () => {
+      const { data, error } = await read();
+      if (error) throw new Error(error.message);
+      return (data ?? []) as T[];
+    },
+  });
