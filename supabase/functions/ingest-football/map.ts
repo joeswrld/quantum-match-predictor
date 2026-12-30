@@ -14,3 +14,22 @@ export const valid = (m: any) =>
 export const uniq = <T>(rows: T[], key: (r: T) => string) => [
   ...new Map(rows.map((r) => [key(r), r])).values(),
 ];
+/** A score is stored only for a finished match with both numbers present. */
+export const resultOf = (m: any) =>
+  m.status === "finished" && num(m.score?.home) !== null && num(m.score?.away) !== null
+    ? { home_score: num(m.score.home)!, away_score: num(m.score.away)! }
+    : null;
+
+/** Numeric statistics only: missing values and flags are left out. */
+export const statEntries = (stats: Record<string, unknown> | null | undefined) =>
+  Object.entries(stats ?? {}).flatMap(([k, v]) => {
+    const value = typeof v === "boolean" ? null : num(v);
+    if (value === null || ["team_id", "team_name"].includes(k) || k.endsWith("_as_of")) return [];
+    const names: Record<string, string> = {
+      ball_possession: "possession",
+      shots_on: "shots_on_target",
+      shots_total: "shots",
+      tackles_total: "tackles",
+    };
+    return [{ statistic_key: names[k] ?? k, value }];
+  });
