@@ -123,7 +123,7 @@ function demo(): Raw {
 /** Reads every page of a query, since the API returns at most 1000 rows at a time. */
 async function all(table: (typeof names)[number]) {
   const rows: unknown[] = [];
-  for (let from = 0; from < 20000; from += 1000) {
+  for (let from = 0; from < (table === "teams" ? 60000 : 20000); from += 1000) {
     let q = supabase.from(table).select("*").order("id");
     if (table === "fixtures") {
       const day = 864e5;
@@ -196,6 +196,20 @@ export const useRecords = <T>(
       return (data ?? []) as T[];
     },
   });
+const HOME: Record<string, string> = {
+  EPL: "England",
+  "La Liga": "Spain",
+  "Serie A": "Italy",
+  Bundesliga: "Germany",
+  "Ligue 1": "France",
+  MLS: "USA",
+  "UEFA Champions League": "Europe",
+};
+/** Worldwide competitions are stored as "Country · League". */
+export const countryOf = (competition: string | null) => {
+  const [first = "", ...rest] = (competition ?? "").split(" · ");
+  return rest.length ? first : (HOME[first] ?? "Other");
+};
 type Score = { home_score: number; away_score: number };
 export type Live = {
   id: string;
