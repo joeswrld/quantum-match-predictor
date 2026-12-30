@@ -11,6 +11,15 @@ const offset = (n: number) => {
   d.setDate(d.getDate() + n);
   return d.toLocaleDateString("en-CA");
 };
+// a match counts as upcoming until three hours after kickoff, so games in play stay listed
+const started = (m: Match) => Date.parse(m.kickoff_at) < Date.now() - 3 * 36e5;
+const heading = (iso: string) =>
+  new Date(iso).toLocaleDateString([], {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
 const title = (m: Match) => `${m.home?.name ?? "?"} v ${m.away?.name ?? "?"}`;
 const matchLink = (m: Match) => (
   <Link className="underline" to="/matches/$id" params={{ id: m.id }}>
@@ -35,9 +44,7 @@ export const Dashboard = () => (
             ]}
           />
           <h2 className="font-display text-2xl font-semibold">Upcoming matches</h2>
-          <Matches
-            list={d.matches.filter((m) => !m.result && day(m.kickoff_at) >= offset(0)).slice(0, 6)}
-          />
+          <Matches list={d.matches.filter((m) => !m.result && !started(m)).slice(0, 6)} />
           <Card title="Platform activity">
             <Table
               head={["Record", "Count"]}
@@ -79,6 +86,55 @@ export const Day = ({ name, shift }: { name: string; shift: number }) => (
     }}
   </Page>
 );
+
+/** Matches in time order under date headings: soonest fixtures first, or latest results first. */
+function Timeline({ list, oneDay }: { list: Match[]; oneDay: boolean }) {
+  const [past, setPast] = useState(false);
+  const [limit, setLimit] = useState(60);
+  const sorted = oneDay
+    ? list
+    : past
+      ? list.filter(started).reverse()
+      : list.filter((m) => !started(m));
+  const days = new Map<string, Match[]>();
+  for (const m of sorted.slice(0, limit)) {
+    const key = heading(m.kickoff_at);
+    days.set(key, [...(days.get(key) ?? []), m]);
+  }
+  return (
+    <>
+      {!oneDay && (
+        <div className="flex gap-2">
+          {[false, true].map((value) => (
+            <button
+              key={String(value)}
+              className={`${input} ${past === value ? "border-primary font-semibold" : ""}`}
+              aria-pressed={past === value}
+              onClick={() => {
+                setPast(value);
+                setLimit(60);
+              }}
+            >
+              {value ? "Results" : "Upcoming"}
+            </button>
+          ))}
+        </div>
+      )}
+      {!sorted.length && <Matches list={[]} />}
+      {[...days].map(([name, matches]) => (
+        <section key={name} className="space-y-3">
+          <h2 className="font-display text-2xl font-semibold">{name}</h2>
+          <Matches list={matches} />
+        </section>
+      ))}
+      {sorted.length > limit && (
+        <button className={input} onClick={() => setLimit(limit + 60)}>
+          Show more matches
+        </button>
+      )}
+    </>
+  );
+}
 
 export const AllMatches = () => {
   const [q, setQ] = useState("");
@@ -125,7 +181,9 @@ export const AllMatches = () => {
               Clear filters
             </button>
           </div>
-          <Matches
+          <Timeline
+            key={[q, date, league].join("|")}
+            oneDay={!!date}
             list={d.matches.filter(
               (m) =>
                 title(m).toLowerCase().includes(q.toLowerCase()) &&
