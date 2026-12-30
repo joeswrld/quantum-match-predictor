@@ -9,7 +9,12 @@ describe("ingestion mapping", () => {
     expect(["in_progress", "finished"].map(status)).toEqual(["live", "finished"]);
   });
   it("rejects bad matches and removes duplicates", () => {
-    const m = { id: "a", kickoff_utc: "2026-12-29T15:00:00Z", home: { id: "h" }, away: { id: "w" } };
+    const m = {
+      id: "a",
+      kickoff_utc: "2026-12-29T15:00:00Z",
+      home: { id: "h" },
+      away: { id: "w" },
+    };
     expect(valid(m)).toBe(true);
     expect(valid({ ...m, kickoff_utc: "no" })).toBe(false);
     expect(valid({ ...m, away: {} })).toBe(false);
