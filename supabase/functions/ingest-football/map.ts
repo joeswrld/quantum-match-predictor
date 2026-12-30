@@ -33,3 +33,11 @@ export const statEntries = (stats: Record<string, unknown> | null | undefined) =
     };
     return [{ statistic_key: names[k] ?? k, value }];
   });
+/** The running score, kept apart from final results so history is never polluted. */
+export const liveScoreOf = (m: any) => {
+  const live = status(m.status) === "live";
+  return {
+    live_home_score: live ? num(m.score?.home) : null,
+    live_away_score: live ? num(m.score?.away) : null,
+  };
+};
