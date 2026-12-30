@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createApi, each, paginate, type Run } from "../../supabase/functions/ingest-football/http";
-import { resultOf, statEntries } from "../../supabase/functions/ingest-football/map";
+import { liveScoreOf, resultOf, statEntries } from "../../supabase/functions/ingest-football/map";
 import { fromWorld } from "../../supabase/functions/ingest-football/world";
 
 const run = (): Run => ({ requests: 0, rows: 0, used: 0, skipped: [] });
@@ -89,5 +89,13 @@ describe("Sportmonks feed", () => {
       "A",
       { home_score: 2, away_score: 0 },
     ]);
+  });
+});
+describe("live score", () => {
+  it("is kept only while a match is in play", () => {
+    const m = { status: "in_progress", score: { home: 1, away: 0 } };
+    expect(liveScoreOf(m)).toEqual({ live_home_score: 1, live_away_score: 0 });
+    expect(resultOf(m)).toBeNull();
+    expect(liveScoreOf({ ...m, status: "finished" }).live_home_score).toBeNull();
   });
 });
