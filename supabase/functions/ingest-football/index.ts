@@ -5,7 +5,10 @@ const env = (k: string) => Deno.env.get(k);
 const db = createClient(env("SUPABASE_URL")!, env("SUPABASE_SERVICE_ROLE_KEY")!);
 const SRC = "bigballsdata";
 const LIMIT = Number(env("BIGBALLS_DAILY_LIMIT") ?? 1000);
-const LEAGUES = ["epl", "laliga", "seriea", "bundesliga", "ligue1", "ucl", "mls"];
+const KEYS: Record<string, string> = {
+  EPL: "epl", "La Liga": "laliga", "Serie A": "seriea", Bundesliga: "bundesliga",
+  "Ligue 1": "ligue1", MLS: "mls", "UEFA Champions League": "ucl",
+};
 const day = (o = 0) => new Date(Date.now() + o * 864e5).toISOString().slice(0, 10);
 const now = () => new Date().toISOString();
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -58,21 +61,22 @@ async function save(run: Run, table: string, rows: any[]) {
   return ids;
 }
 
-async function matches(run: Run, league: string, list: any[]) {
+async function matches(run: Run, list: any[]) {
   const good = uniq(list.filter(valid), (m) => m.id);
   if (good.length < list.length)
-    run.skipped.push(`${league}: ${list.length - good.length} invalid or duplicate`);
+    run.skipped.push(`${list.length - good.length} invalid or duplicate`);
   if (!good.length) return;
   const sides = uniq(good.flatMap((m) => [m.home, m.away]), (t: any) => t.id);
   const teams = await save(run, "teams", sides.map((t: any) => ({
     external_id: t.id, name: t.name, short_name: t.short_name, crest_url: t.logo_url,
     data_source: SRC, is_demo: false,
   })));
-  const comps = await save(run, "competitions", [
-    { external_id: league, name: good[0].league, data_source: SRC },
-  ]);
+  const key = (m: any) => KEYS[m.league] ?? m.league;
+  const comps = await save(run, "competitions", uniq(good, key).map((m) => ({
+    external_id: key(m), name: m.league, data_source: SRC,
+  })));
   const ids = await save(run, "fixtures", good.map((m) => ({
-    external_id: m.id, competition: m.league, competition_id: comps.get(league),
+    external_id: m.id, competition: m.league, competition_id: comps.get(key(m)),
     kickoff_at: m.kickoff_utc, status: status(m.status), home_team_id: teams.get(m.home.id),
     away_team_id: teams.get(m.away.id), data_source: SRC, is_demo: false,
   })));
@@ -95,50 +99,49 @@ async function each<T>(run: Run, items: T[], task: (item: T) => Promise<unknown>
   }
 }
 
-const list = (league: string, query: string) =>
-  `/v1/matches?sport=football&league=${league}&${query}`;
+/** Pages through matches from every competition the provider holds. */
+async function pages(run: Run, query: string, stop: (page: any[]) => boolean = () => false) {
+  for (let offset = 0; offset < 6000; offset += 200) {
+    const page = await api(run,
+      `/v1/matches?sport=football&${query}&limit=200&offset=${offset}`);
+    await matches(run, page);
+    if (page.length < 200 || stop(page)) break;
+  }
+}
 
 const jobs: Record<string, (run: Run) => Promise<unknown>> = {
-  // whole current season: past results and future fixtures
-  daily: (run) => each(run, LEAGUES, async (league) => {
-    const all: any[] = [];
-    for (let offset = 0; offset < 1000; offset += 200) {
-      const page = await api(run, list(league, `limit=200&offset=${offset}`));
-      all.push(...page);
-      if (page.length < 200) break;
-    }
-    await matches(run, league, all);
-  }),
+  // results from roughly the last 400 days, plus all scheduled fixtures
+  daily: (run) => each(run, ["finished", "scheduled"], (state) =>
+    pages(run, `status=${state}`, (page) => state === "finished" &&
+      page.some((m) => Date.parse(m.kickoff_utc) < Date.now() - 400 * 864e5))),
 
-  // yesterday, today and tomorrow on the first run of each hour, otherwise today only
-  today: (run) => each(run, LEAGUES, async (league) => {
-    for (const offset of new Date().getUTCMinutes() < 30 ? [-1, 0, 1] : [0])
-      await matches(run, league, await api(run, list(league, `date=${day(offset)}`)));
-  }),
+  today: (run) => each(run, [-1, 0, 1], (offset) => pages(run, `date=${day(offset)}`)),
 
+  // statistics and events, newest finished matches first, each fetched once
   details: async (run) => {
-    const due = ok(await db.from("fixtures").select("id,external_id").eq("data_source", SRC)
-      .gte("kickoff_at", new Date(Date.now() - 3 * 864e5).toISOString())
-      .lte("kickoff_at", now())
-      .order("details_fetched_at", { nullsFirst: true }).limit(8));
+    const due = ok(await db.from("fixtures")
+      .select("id,external_id,home_team_id,away_team_id")
+      .eq("data_source", SRC).eq("status", "finished").is("details_fetched_at", null)
+      .order("kickoff_at", { ascending: false }).limit(15));
+    const optional = (path: string) => api(run, path).catch((e) => {
+      if (e.message.endsWith("HTTP 404")) return null; // not covered for this match
+      throw e;
+    });
 
     await each(run, due, async (f: any) => {
       const base = `/v1/matches/${f.external_id}`;
-      const stats = await api(run, `${base}/statistics?sport=football`);
-      const events = (await api(run, `${base}/events?sport=football`)) ?? [];
-      const sides = [stats?.home, stats?.away].filter((s) => s?.team_id);
-      const found = ok(await db.from("teams").select("id,external_id")
-        .in("external_id", sides.map((s) => s.team_id)));
-      const teams = new Map<string, string>(found.map((t: any) => [t.external_id, t.id]));
-
-      const rows = sides.flatMap((s) => Object.entries(s)
+      const stats = await optional(`${base}/statistics?sport=football`);
+      const events = (await optional(`${base}/events?sport=football`)) ?? [];
+      // the provider may omit team ids, so home and away come from our fixture
+      const sides: any[] = [[stats?.home, f.home_team_id], [stats?.away, f.away_team_id]];
+      const rows = sides.flatMap(([side, team_id]) => Object.entries(side ?? {})
         .filter(([k, v]) =>
           !["team_id", "team_name"].includes(k) && !k.endsWith("_as_of") && num(v) !== null)
         .map(([k, v]) => ({
-          fixture_id: f.id, team_id: teams.get(s.team_id), player_id: null,
+          fixture_id: f.id, team_id, player_id: null,
           statistic_key: k === "ball_possession" ? "possession" : k, value: num(v),
           period: "full_time", data_source: SRC, is_demo: false, observed_at: now(),
-        }))).filter((r) => r.team_id);
+        })));
       await upsert(run, "statistics", rows,
         "fixture_id,team_id,player_id,statistic_key,period");
 
@@ -148,11 +151,14 @@ const jobs: Record<string, (run: Run) => Promise<unknown>> = {
         const players = await save(run, "players", named.map((e: any) => ({
           external_id: e.player_id, name: e.player_name, data_source: SRC, is_demo: false,
         })));
+        // events name the team instead of giving its id
+        const teamOf = (name: string) =>
+          sides.find(([side]) => side?.team_name === name)?.[1] ?? null;
         ok(await db.from("match_events").delete().eq("fixture_id", f.id));
         ok(await db.from("match_events").insert(events.map((e: any) => ({
-          fixture_id: f.id, team_id: teams.get(e.team_id) ?? null,
+          fixture_id: f.id, team_id: teamOf(e.team),
           player_id: players.get(e.player_id) ?? null, minute: e.elapsed,
-          extra: e.elapsed_extra, type: e.event_type ?? e.type, detail: e.event_detail,
+          extra: e.elapsed_extra, type: e.event_type, detail: e.event_detail,
         }))));
       }
       ok(await db.from("fixtures").update({ details_fetched_at: now() }).eq("id", f.id));
