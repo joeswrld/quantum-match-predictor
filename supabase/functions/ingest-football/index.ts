@@ -1,5 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { num, resultOf, statEntries, status, uniq, valid } from "./map.ts";
+import { num, liveScoreOf, resultOf, statEntries, status, uniq, valid } from "./map.ts";
 import { fromWorld } from "./world.ts";
 import { createApi, each, paginate, type Run } from "./http.ts";
 
@@ -105,6 +105,7 @@ async function matches(run: Run, list: any[], source = SRC) {
       competition_id: comps.get(key(m)),
       kickoff_at: m.kickoff_utc,
       status: status(m.status),
+      ...liveScoreOf(m),
       home_team_id: teams.get(m.home.id),
       away_team_id: teams.get(m.away.id),
       data_source: source,
@@ -299,6 +300,19 @@ const jobs: Record<string, (run: Run) => Promise<unknown>> = {
     await reconcile(run);
   },
   today: (run) => each(run, [-1, 0, 1], (offset) => pages(run, `date=${day(offset)}`)),
+  // only the dates that have a match in play or about to start
+  live: async (run) => {
+    const rows = ok(
+      await db
+        .from("fixtures")
+        .select("kickoff_at")
+        .eq("data_source", SRC)
+        .gte("kickoff_at", new Date(Date.now() - 3 * 36e5).toISOString())
+        .lte("kickoff_at", new Date(Date.now() + 5 * 60e3).toISOString()),
+    );
+    const dates = [...new Set(rows.map((r: any) => r.kickoff_at.slice(0, 10)))];
+    await each(run, dates, (date) => pages(run, `date=${date}`));
+  },
   world: (run) => each(run, [0, -1, 1], (offset) => worldDay(run, day(offset))),
   details: async (run) => {
     const due = ok(
@@ -309,7 +323,7 @@ const jobs: Record<string, (run: Run) => Promise<unknown>> = {
         .eq("status", "finished")
         .is("details_fetched_at", null)
         .order("kickoff_at", { ascending: false })
-        .limit(8),
+        .limit(6),
     );
     await each(run, due, async (f) => {
       if (spare(run)) await details(run, f);
@@ -322,7 +336,7 @@ const jobs: Record<string, (run: Run) => Promise<unknown>> = {
         .select("id,external_id")
         .eq("data_source", SRC)
         .order("stats_fetched_at", { ascending: true, nullsFirst: true })
-        .limit(8),
+        .limit(6),
     );
     await each(run, due, async (p) => {
       if (spare(run)) await playerStats(run, p);
