@@ -16,7 +16,7 @@ import {
   History,
   CalendarClock,
 } from "lucide-react";
-import { useData, type Data, type Match } from "./data";
+import { scoreOf, useLive, useData, type Data, type Match } from "./data";
 import { pct } from "./math";
 
 const nav = [
@@ -174,58 +174,63 @@ export function Table({
 
 export function Matches({ list }: { list: Match[] }) {
   const [limit, setLimit] = useState(100);
+  const { data: live } = useLive();
   if (!list.length) return <Empty>No matches for this selection.</Empty>;
   return (
     <div className="grid gap-3 md:grid-cols-2">
-      {list.slice(0, limit).map((m) => (
-        <Link
-          key={m.id}
-          to="/matches/$id"
-          params={{ id: m.id }}
-          className="rounded-lg border bg-card p-4 hover:border-primary"
-        >
-          <div className="mb-2 flex justify-between text-xs text-muted-foreground">
-            <span>
-              {m.competition}
-              {m.is_demo && " (demo)"}
-            </span>
-            <time>
-              {new Date(m.kickoff_at).toLocaleString([], {
-                dateStyle: "medium",
-                timeStyle: "short",
-              })}
-            </time>
-          </div>
-          {(
-            [
-              [m.home, m.result?.home_score],
-              [m.away, m.result?.away_score],
-            ] as const
-          ).map(([t, s], i) => (
-            <div key={i} className="flex justify-between font-display text-xl font-semibold">
-              <span>{t?.name ?? "Unknown team"}</span>
-              <span>{s ?? ""}</span>
+      {list.slice(0, limit).map((m) => {
+        const score = scoreOf(m, live?.get(m.id));
+        return (
+          <Link
+            key={m.id}
+            to="/matches/$id"
+            params={{ id: m.id }}
+            className="rounded-lg border bg-card p-4 hover:border-primary"
+          >
+            <div className="mb-2 flex justify-between text-xs text-muted-foreground">
+              <span>
+                {m.competition}
+                {m.is_demo && " (demo)"}
+              </span>
+              {score.playing && <b className="text-primary">LIVE</b>}
+              <time>
+                {new Date(m.kickoff_at).toLocaleString([], {
+                  dateStyle: "medium",
+                  timeStyle: "short",
+                })}
+              </time>
             </div>
-          ))}
-          {m.prediction ? (
-            <div className="mt-2 grid grid-cols-3 gap-2 text-center text-xs tabular-nums">
-              {(
-                [
-                  ["Home", m.prediction.probability_home],
-                  ["Draw", m.prediction.probability_draw],
-                  ["Away", m.prediction.probability_away],
-                ] as const
-              ).map(([k, v]) => (
-                <div key={k} className="rounded bg-muted p-1">
-                  {k} {pct(v)}
-                </div>
-              ))}
-            </div>
-          ) : (
-            <p className="mt-2 text-xs text-muted-foreground">No pre-match prediction</p>
-          )}
-        </Link>
-      ))}
+            {(
+              [
+                [m.home, score.home],
+                [m.away, score.away],
+              ] as const
+            ).map(([t, s], i) => (
+              <div key={i} className="flex justify-between font-display text-xl font-semibold">
+                <span>{t?.name ?? "Unknown team"}</span>
+                <span>{s ?? ""}</span>
+              </div>
+            ))}
+            {m.prediction ? (
+              <div className="mt-2 grid grid-cols-3 gap-2 text-center text-xs tabular-nums">
+                {(
+                  [
+                    ["Home", m.prediction.probability_home],
+                    ["Draw", m.prediction.probability_draw],
+                    ["Away", m.prediction.probability_away],
+                  ] as const
+                ).map(([k, v]) => (
+                  <div key={k} className="rounded bg-muted p-1">
+                    {k} {pct(v)}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="mt-2 text-xs text-muted-foreground">No pre-match prediction</p>
+            )}
+          </Link>
+        );
+      })}
       {list.length > limit && (
         <button className="rounded-lg border p-4 text-sm" onClick={() => setLimit(limit + 100)}>
           Show more ({list.length - limit} left)
