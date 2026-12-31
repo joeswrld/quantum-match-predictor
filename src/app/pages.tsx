@@ -4,7 +4,15 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { useRecords, type Match, type Stat, countryOf } from "./data";
 import { ModelBacktest, ModelPrediction } from "./prediction";
-import { pct, poisson, score, simulate, wilson } from "./math";
+import { pct, poisson, score, wilson } from "./math";
+import {
+  clean,
+  RecentComparison,
+  RecentGoals,
+  RecentLineups,
+  useRecent,
+  type Side,
+} from "./recent";
 import { Bar, Card, Empty, Grid, Matches, Page, Stats, Table } from "./ui";
 
 const input = "rounded-md border bg-card px-3 py-2 text-sm";
@@ -275,6 +283,17 @@ function MatchRecords({ m }: { m: Match }) {
       .order("kickoff_at", { ascending: false })
       .limit(10),
   );
+  const recent = useRecent(m);
+  const fallback = (show: (sides: Side[]) => ReactNode) =>
+    recent.error ? (
+      <Empty>Could not load earlier matches: {recent.error.message}</Empty>
+    ) : recent.data ? (
+      show(recent.data)
+    ) : (
+      <p role="status" className="text-sm">
+        Loading…
+      </p>
+    );
   const name = (id: string | null) =>
     id === m.home_team_id
       ? (m.home?.name ?? "Home")
@@ -285,45 +304,57 @@ function MatchRecords({ m }: { m: Match }) {
     <>
       <Card title="Team comparison">
         <Records query={stats}>
-          {(rows) => (
-            <Table
-              head={["Statistic", name(m.home_team_id), name(m.away_team_id)]}
-              rows={[...new Set(rows.map((r) => r.statistic_key))].map((k) => [
-                label(k),
-                ...[m.home_team_id, m.away_team_id].map(
-                  (t) => rows.find((r) => r.team_id === t && r.statistic_key === k)?.value ?? "–",
-                ),
-              ])}
-              empty="No statistics stored for this match."
-            />
-          )}
+          {(rows) =>
+            rows.length ? (
+              <Table
+                head={["Statistic", name(m.home_team_id), name(m.away_team_id)]}
+                rows={[...new Set(rows.map((r) => r.statistic_key))].map((k) => [
+                  label(k),
+                  ...[m.home_team_id, m.away_team_id].map(
+                    (t) => rows.find((r) => r.team_id === t && r.statistic_key === k)?.value ?? "–",
+                  ),
+                ])}
+              />
+            ) : (
+              fallback((sides) => <RecentComparison m={m} sides={sides} />)
+            )
+          }
         </Records>
       </Card>
       <Card title="Goals and events">
         <Records query={events}>
-          {(rows) => (
-            <Table
-              head={["Minute", "Team", "Player", "Event"]}
-              empty="No events stored for this match."
-              rows={rows.map((e) => [
-                e.minute ?? "–",
-                name(e.team_id),
-                e.players?.name ?? "–",
-                e.detail ?? e.type,
-              ])}
-            />
-          )}
+          {(rows) =>
+            rows.length ? (
+              <Table
+                head={["Minute", "Team", "Player", "Event"]}
+                rows={rows.map((e) => [
+                  e.minute ?? "–",
+                  name(e.team_id),
+                  clean(e.players?.name ?? "–"),
+                  e.detail ?? e.type,
+                ])}
+              />
+            ) : (
+              fallback((sides) => <RecentGoals m={m} sides={sides} />)
+            )
+          }
         </Records>
       </Card>
       <Card title="Starting lineups">
         <Records query={lineups}>
-          {(rows) => (
-            <Table
-              head={["Team", "Players"]}
-              empty="No lineups stored for this match."
-              rows={rows.map((l) => [name(l.team_id), l.starters.map((p) => p.name).join(", ")])}
-            />
-          )}
+          {(rows) =>
+            rows.length ? (
+              <Table
+                head={["Team", "Players"]}
+                rows={rows.map((l) => [
+                  name(l.team_id),
+                  clean((l.starters ?? []).map((p) => p.name).join(", ")),
+                ])}
+              />
+            ) : (
+              fallback((sides) => <RecentLineups m={m} sides={sides} />)
+            )
+          }
         </Records>
       </Card>
       <Card title="Head to head">
@@ -416,6 +447,9 @@ export const MatchDetails = ({ id }: { id: string }) => (
             </Link>
             <Link to="/teams/$id" params={{ id: m.away_team_id }}>
               Away team profile
+            </Link>
+            <Link to="/simulation" search={{ fixture: m.id }}>
+              Simulation laboratory
             </Link>
           </p>
           <ModelPrediction fixtureId={m.id} kickoff={m.kickoff_at} />
@@ -591,86 +625,6 @@ export const PlayerProfile = ({ id }: { id: string }) => (
     }}
   </Page>
 );
-
-export const Simulation = () => {
-  const [h, setH] = useState(1.4);
-  const [a, setA] = useState(1.1);
-  const [n, setN] = useState(10000);
-  const [out, setOut] = useState<ReturnType<typeof simulate> | null>(null);
-  return (
-    <Page title="Simulation centre">
-      {(d) => (
-        <>
-          <Card title="Monte Carlo scenario">
-            <p className="mb-3 text-sm text-muted-foreground">
-              Runs in your browser with Poisson-distributed goals. Results reflect only the
-              assumptions you enter and are not saved.
-            </p>
-            <div className="flex flex-wrap items-end gap-3 text-sm">
-              {(
-                [
-                  ["Home expected goals", h, setH],
-                  ["Away expected goals", a, setA],
-                ] as const
-              ).map(([label, v, set]) => (
-                <label key={label}>
-                  {label}: {v.toFixed(1)}
-                  <input
-                    className="block"
-                    type="range"
-                    min="0.1"
-                    max="4"
-                    step="0.1"
-                    value={v}
-                    onChange={(e) => {
-                      set(+e.target.value);
-                      setOut(null);
-                    }}
-                  />
-                </label>
-              ))}
-              <label>
-                Runs
-                <select
-                  className={`${input} block`}
-                  value={n}
-                  onChange={(e) => {
-                    setN(+e.target.value);
-                    setOut(null);
-                  }}
-                >
-                  {[1000, 10000, 100000].map((x) => (
-                    <option key={x}>{x}</option>
-                  ))}
-                </select>
-              </label>
-              <button
-                className="rounded-md bg-primary px-4 py-2 font-medium text-primary-foreground"
-                onClick={() => setOut(simulate(h, a, n))}
-              >
-                Run simulation
-              </button>
-            </div>
-            {out && (
-              <div className="mt-4">
-                <Bar label="Home win" value={out.home} />
-                <Bar label="Draw" value={out.draw} />
-                <Bar label="Away win" value={out.away} />
-                <Bar label="Over 1.5 goals" value={out.over} />
-              </div>
-            )}
-          </Card>
-          <Card title="Stored simulations">
-            <Table
-              head={["Engine", "Status", "Output"]}
-              rows={d.simulations.map((s) => [s.engine, s.status, json(s.output)])}
-            />
-          </Card>
-        </>
-      )}
-    </Page>
-  );
-};
 
 export const Verification = () => {
   const [id, setId] = useState("");
@@ -862,7 +816,7 @@ export const About = () => (
         use an independent Poisson model. Only predictions issued before kickoff are scored.
       </Card>
       <Card title="Current limits">
-        The prediction engine, live data feed and quantum engine are not connected. When the
+        No quantum engine is connected, and the prediction model has not yet shown skill. When the
         database has no fixtures, the pages show labelled demo data.
       </Card>
       <Card title="Measuring quality">

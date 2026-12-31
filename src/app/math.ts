@@ -17,38 +17,7 @@ export function poisson(home: number, away: number) {
   return { under, over: 1 - under, top: grid.sort((a, b) => b.p - a.p).slice(0, 5) };
 }
 
-export function simulate(home: number, away: number, runs: number) {
-  const draw = (l: number) => {
-    const L = Math.exp(-l);
-    let k = 0,
-      p = Math.random();
-    while (p > L) {
-      k++;
-      p *= Math.random();
-    }
-    return k;
-  };
-  let h = 0,
-    d = 0,
-    over = 0;
-  for (let i = 0; i < runs; i++) {
-    const x = draw(home),
-      y = draw(away);
-    if (x > y) h++;
-    else if (x === y) d++;
-    if (x + y > 1) over++;
-  }
-  return { home: h / runs, draw: d / runs, away: (runs - h - d) / runs, over: over / runs, runs };
-}
-
-/** 95% Wilson score interval. */
-export function wilson(p: number, n: number): [number, number] {
-  const z = 1.96,
-    d = 1 + (z * z) / n,
-    c = p + (z * z) / (2 * n),
-    m = z * Math.sqrt((p * (1 - p)) / n + (z * z) / (4 * n * n));
-  return [(c - m) / d, (c + m) / d];
-}
+export { wilson } from "../../supabase/functions/simulate/core";
 
 /** Scores finished matches that have a full 1X2 prediction. Brier is the three-outcome sum (0 to 2). */
 export function score(matches: Match[]) {
