@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { num, status, uniq, valid } from "../../supabase/functions/ingest-football/map";
+import { byConflict, num, status, uniq, valid } from "../../supabase/functions/ingest-football/map";
 
 describe("ingestion mapping", () => {
   it("never turns a missing statistic into zero", () => {
@@ -19,5 +19,16 @@ describe("ingestion mapping", () => {
     expect(valid({ ...m, kickoff_utc: "no" })).toBe(false);
     expect(valid({ ...m, away: {} })).toBe(false);
     expect(uniq([m, m], (x) => x.id)).toHaveLength(1);
+  });
+});
+
+describe("upsert rows", () => {
+  it("keeps one row per conflict key, the last one", () => {
+    const rows = [
+      { player_id: "p", statistic_key: "shots", value: 1 },
+      { player_id: "p", statistic_key: "shots", value: 2 },
+      { player_id: "p", statistic_key: "goals", value: 0 },
+    ];
+    expect(byConflict(rows, "player_id,statistic_key").map((r) => r.value)).toEqual([2, 0]);
   });
 });
