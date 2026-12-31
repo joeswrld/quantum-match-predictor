@@ -1,5 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { num, liveScoreOf, resultOf, statEntries, status, uniq, valid } from "./map.ts";
+import { byConflict, num, liveScoreOf, resultOf, statEntries, status, uniq, valid } from "./map.ts";
 import { fromWorld } from "./world.ts";
 import { createApi, each, paginate, type Run } from "./http.ts";
 
@@ -46,6 +46,7 @@ async function worldDay(run: Run, date: string) {
 const spare = (run: Run) => run.used + run.requests < LIMIT - RESERVE;
 
 async function upsert(run: Run, table: string, rows: any[], onConflict: string) {
+  rows = byConflict(rows, onConflict);
   for (let i = 0; i < rows.length; i += 200) {
     const chunk = rows.slice(i, i + 200);
     ok(await db.from(table).upsert(chunk, { onConflict }));

@@ -41,3 +41,12 @@ export const liveScoreOf = (m: any) => {
     live_away_score: live ? num(m.score?.away) : null,
   };
 };
+
+/** One row per conflict key (the last wins): Postgres rejects an upsert that hits a row twice. */
+export const byConflict = <T extends Record<string, unknown>>(rows: T[], onConflict: string) =>
+  uniq(rows, (r) =>
+    onConflict
+      .split(",")
+      .map((column) => r[column])
+      .join("|"),
+  );
