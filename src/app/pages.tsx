@@ -3,6 +3,7 @@ import { useState, type ReactNode } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { useRecords, type Match, type Stat, countryOf } from "./data";
+import { ModelBacktest, ModelPrediction } from "./prediction";
 import { pct, poisson, score, simulate, wilson } from "./math";
 import { Bar, Card, Empty, Grid, Matches, Page, Stats, Table } from "./ui";
 
@@ -417,6 +418,7 @@ export const MatchDetails = ({ id }: { id: string }) => (
               Away team profile
             </Link>
           </p>
+          <ModelPrediction fixtureId={m.id} kickoff={m.kickoff_at} />
           {model ? (
             <>
               <Stats
@@ -438,9 +440,7 @@ export const MatchDetails = ({ id }: { id: string }) => (
                 </p>
               </Card>
             </>
-          ) : (
-            <Empty>Expected goals are not available for this match.</Empty>
-          )}
+          ) : null}
           <MatchRecords m={m} />
         </>
       );
@@ -832,6 +832,7 @@ export const Performance = () => (
               ])}
             />
           </Card>
+          <ModelBacktest />
           <Card title="Recorded model metrics">
             <Table
               head={["Metric", "Value", "Samples"]}
