@@ -4,7 +4,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { useRecords } from "./data";
 import { Card } from "./ui";
 
-const API = import.meta.env["VITE_QUANTUM_API_URL"] as string | undefined;
+// a trailing slash would request //run, which the service does not have
+const API = (import.meta.env["VITE_QUANTUM_API_URL"] as string | undefined)?.replace(/\/+$/, "");
 type Fixture = { id: string; home: { name: string }; away: { name: string } };
 
 export function QuantumRun() {
