@@ -4,6 +4,7 @@ import { useRecords } from "./data";
 
 export type Published = {
   fixture_id: string;
+  over05_probability: number | null;
   over_probability: number;
   under_probability: number;
   odd_probability: number;
@@ -31,8 +32,12 @@ export const STRONG = 0.8;
 export const isStrong = (p: Published) =>
   p.verification_status === "PASS" && p.over_probability >= STRONG;
 
+export const STRONG_05 = 0.95;
+export const isStrong05 = (p: Published) =>
+  p.verification_status === "PASS" && (p.over05_probability ?? 0) >= STRONG_05;
+
 export const FILTERS: Record<string, (p: Published) => boolean> = {
-  "Strong picks only": isStrong,
+  "Strong picks only": (p) => isStrong(p) || isStrong05(p),
   "Over 1.5 at 75% or more": (p) => p.over_probability >= 0.75,
   "Under 1.5 at 35% or more": (p) => p.under_probability >= 0.35,
   "Odd more likely": (p) => p.odd_probability > p.even_probability,

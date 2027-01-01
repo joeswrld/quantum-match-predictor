@@ -1,4 +1,4 @@
-import { isStrong, usePublished } from "./published-data";
+import { isStrong, isStrong05, usePublished } from "./published-data";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
@@ -218,6 +218,9 @@ export function Matches({ list }: { list: Match[] }) {
             ))}
             {p && (
               <div className="mt-2 grid grid-cols-2 gap-1 text-xs tabular-nums">
+                {p.over05_probability != null && (
+                  <span className="col-span-2">Over 0.5: {pct(p.over05_probability)}</span>
+                )}
                 <span>Over 1.5: {pct(p.over_probability)}</span>
                 <span>Under 1.5: {pct(p.under_probability)}</span>
                 <span>Odd: {pct(p.odd_probability)}</span>
@@ -225,7 +228,9 @@ export function Matches({ list }: { list: Match[] }) {
                 <span>Expected goals: {Number(p.expected_total).toFixed(2)}</span>
                 <span>Check: {p.verification_status}</span>
                 <strong className="col-span-2">
-                  {isStrong(p) ? "Strong pick: Over 1.5" : "No pick"}
+                  {[isStrong05(p) && "Over 0.5", isStrong(p) && "Over 1.5"].filter(Boolean).length
+                    ? `Strong pick: ${[isStrong05(p) && "Over 0.5", isStrong(p) && "Over 1.5"].filter(Boolean).join(" and ")}`
+                    : "No pick"}
                 </strong>
               </div>
             )}
