@@ -13,6 +13,7 @@ import {
 } from "recharts";
 import type { Report } from "../../supabase/functions/simulate/agents";
 import { pct } from "./math";
+import { oddEven } from "./odd-even";
 import { Card, Grid, Stats, Table } from "./ui";
 
 export type View = Pick<
@@ -59,6 +60,9 @@ const signed = (x: number) => `${x >= 0 ? "+" : ""}${(x * 100).toFixed(1)}`;
 export function ReportView({ r }: { r: View }) {
   const m = r.markets;
   const verified = r.status === "VERIFIED" || r.status === "VERIFIED_WITH_WARNING";
+  // runs saved before odd/even was a market are counted again from their expected goals
+  const odd =
+    m?.["total_odd"] ?? (m ? oddEven(r.input.lambdaHome, r.input.lambdaAway, r.seed).odd : null);
   return (
     <>
       <Stats
@@ -108,6 +112,20 @@ export function ReportView({ r }: { r: View }) {
 
       {m && (
         <>
+          {odd != null && (
+            <Card title="Total goals: odd or even">
+              <Stats
+                items={[
+                  ["Simulated pick", odd > 0.5 ? "Odd" : "Even"],
+                  ["Odd", pct(odd)],
+                  ["Even", pct(1 - odd)],
+                ]}
+              />
+              <p className="text-sm text-muted-foreground">
+                This is close to a coin flip, so expect the pick to miss about half the time.
+              </p>
+            </Card>
+          )}
           <Grid>
             <Card title="95% simulation intervals">
               {["home", "draw", "away", "over_2_5", "btts_yes"].map((k) => {
