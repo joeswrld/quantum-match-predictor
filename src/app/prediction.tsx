@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useRecords } from "./data";
 import { pct } from "./math";
 import { brierByPeriod, type EvalRow } from "./evaluation";
+import { oddEven } from "./odd-even";
 import { Bar, Card, Empty, Stats, Table } from "./ui";
 
 // the Day 3 tables are newer than the generated database types
@@ -16,8 +17,8 @@ type Prediction = {
   p_over15: number;
   p_under15: number;
   scorelines: { home: number; away: number; p: number }[];
-  uncertainty: { p_over15_low?: number; p_over15_high?: number };
-  factors: string[];
+  uncertainty: { p_over15_low?: number; p_over15_high?: number } | null;
+  factors: string[] | null;
 };
 
 const CAVEAT =
@@ -38,35 +39,51 @@ export function ModelPrediction({ fixtureId, kickoff }: { fixtureId: string; kic
   if (!data) return null;
   const p = data[0];
   if (!p) return <Empty>No model prediction was made for this match before kickoff.</Empty>;
-  const { p_over15_low: low, p_over15_high: high } = p.uncertainty;
+  const { p_over15_low: low, p_over15_high: high } = p.uncertainty ?? {};
+  const parity = oddEven(p.lambda_home, p.lambda_away, fixtureId);
   return (
-    <Card title="Over / Under 1.5 goals model">
-      <p className="text-sm text-muted-foreground">{CAVEAT}</p>
-      <Stats
-        items={[
-          ["Over 1.5 goals", pct(p.p_over15)],
-          ["Under 1.5 goals", pct(p.p_under15)],
-          ["Home expected goals", p.lambda_home.toFixed(2)],
-          ["Away expected goals", p.lambda_away.toFixed(2)],
-        ]}
-      />
-      {low != null && high != null && (
-        <p className="text-sm">
-          Rough range for Over 1.5: {pct(low)} to {pct(high)} (heuristic, not calibrated).
+    <>
+      <Card title="Total goals: odd or even">
+        <Stats
+          items={[
+            ["Simulated pick", parity.pick],
+            ["Odd", pct(parity.odd)],
+            ["Even", pct(parity.even)],
+            ["Simulations", parity.runs.toLocaleString()],
+          ]}
+        />
+        <p className="text-sm text-muted-foreground">
+          Odd and even are close to a coin flip. Expect this pick to be wrong about half the time.
         </p>
-      )}
-      {p.scorelines.slice(0, 5).map((s) => (
-        <Bar key={`${s.home}-${s.away}`} label={`${s.home}-${s.away}`} value={s.p} />
-      ))}
-      <ul className="list-disc pl-5 text-sm">
-        {p.factors.map((f) => (
-          <li key={f}>{f}</li>
+      </Card>
+      <Card title="Over / Under 1.5 goals model">
+        <p className="text-sm text-muted-foreground">{CAVEAT}</p>
+        <Stats
+          items={[
+            ["Over 1.5 goals", pct(p.p_over15)],
+            ["Under 1.5 goals", pct(p.p_under15)],
+            ["Home expected goals", p.lambda_home.toFixed(2)],
+            ["Away expected goals", p.lambda_away.toFixed(2)],
+          ]}
+        />
+        {low != null && high != null && (
+          <p className="text-sm">
+            Rough range for Over 1.5: {pct(low)} to {pct(high)} (heuristic, not calibrated).
+          </p>
+        )}
+        {(p.scorelines ?? []).slice(0, 5).map((s) => (
+          <Bar key={`${s.home}-${s.away}`} label={`${s.home}-${s.away}`} value={s.p} />
         ))}
-      </ul>
-      <p className="text-xs text-muted-foreground">
-        {p.model_version}, using results known at {new Date(p.as_of).toLocaleString()}.
-      </p>
-    </Card>
+        <ul className="list-disc pl-5 text-sm">
+          {(p.factors ?? []).map((f) => (
+            <li key={f}>{f}</li>
+          ))}
+        </ul>
+        <p className="text-xs text-muted-foreground">
+          {p.model_version}, using results known at {new Date(p.as_of).toLocaleString()}.
+        </p>
+      </Card>
+    </>
   );
 }
 
