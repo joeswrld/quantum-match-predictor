@@ -1,3 +1,4 @@
+import { QuantumRun } from "./quantum-run";
 import { Link } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -724,6 +725,7 @@ export const Quantum = () => (
           Research experiments run with Qiskit Aer, a software simulator. No quantum hardware is
           used, no speed advantage is shown, and these figures do not change any prediction.
         </p>
+        <QuantumRun />
         <Card title="Experiments and benchmarks">
           <div className="overflow-x-auto">
             <Table
