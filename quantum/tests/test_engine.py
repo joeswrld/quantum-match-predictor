@@ -5,6 +5,17 @@ from quantum import engine as q
 EVENTS = ["over_1_5", "under_1_5"]
 
 @pytest.mark.parametrize("total", range(8))
+def test_parity_oracles(total):
+    for event, wanted in (("odd", total % 2), ("even", 1 - total % 2)):
+        marked = Statevector(q.circuit(np.eye(8)[total], event)).probabilities([3])[1]
+        assert marked == pytest.approx(wanted)
+
+@pytest.mark.parametrize("event", ["odd", "even"])
+def test_parity_estimate(event):
+    p = q.total_goals(2.1, 1.3)
+    assert q.verify(p, event, q.estimate(p, event))["status"] == "VERIFIED"
+
+@pytest.mark.parametrize("total", range(8))
 def test_oracle_on_every_basis_state(total):
     p = np.eye(8)[total]
     for event in EVENTS:
