@@ -190,6 +190,8 @@ export function markets(grid: ArrayLike<number>, n: number): Markets {
     add("dc_1x", h >= a, v);
     add("dc_x2", h <= a, v);
     add("dc_12", h !== a, v);
+    add("total_odd", (h + a) % 2 === 1, v);
+    add("total_even", (h + a) % 2 === 0, v);
     add("btts_yes", h > 0 && a > 0, v);
     add("btts_no", h === 0 || a === 0, v);
     for (const g of GOAL_LINES) {
