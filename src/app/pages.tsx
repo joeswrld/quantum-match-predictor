@@ -708,28 +708,63 @@ export const Verification = () => {
   );
 };
 
+type QuantumResult = {
+  event?: string;
+  classical_mc?: number;
+  quantum?: { estimate: number; state_prep_depth: number; execution_ms: number };
+  verification?: { status: string; exact?: number; absolute_error?: number };
+};
+const percent = (x?: number) => (x == null ? "–" : `${(x * 100).toFixed(2)}%`);
+
 export const Quantum = () => (
   <Page title="Quantum lab">
     {(d) => (
       <>
         <p className="text-muted-foreground">
-          No quantum engine is connected. This page lists only experiments recorded in the database;
-          nothing is computed or simulated here.
+          Research experiments run with Qiskit Aer, a software simulator. No quantum hardware is
+          used, no speed advantage is shown, and these figures do not change any prediction.
         </p>
         <Card title="Experiments and benchmarks">
-          <Table
-            head={["Name", "Algorithm", "Backend", "Qubits", "Shots", "Status", "Result"]}
-            rows={d.quantum_experiments.map((q) => [
-              q.name,
-              q.algorithm,
-              q.backend ?? "–",
-              q.qubit_count ?? "–",
-              q.shot_count ?? "–",
-              q.status,
-              json(q.result_summary),
-            ])}
-            empty="No experiments recorded yet."
-          />
+          <div className="overflow-x-auto">
+            <Table
+              head={[
+                "Experiment",
+                "Algorithm",
+                "Backend",
+                "Status",
+                "Exact",
+                "Classical",
+                "Quantum",
+                "Error",
+                "Qubits",
+                "Depth",
+                "Time",
+                "Verification",
+                "Run at",
+              ]}
+              rows={[...d.quantum_experiments]
+                .sort((a, b) => b.created_at.localeCompare(a.created_at))
+                .map((q) => {
+                  const r = (q.result_summary ?? {}) as QuantumResult;
+                  return [
+                    q.name,
+                    q.algorithm.replaceAll("_", " "),
+                    q.backend === "aer_simulator" ? "Aer simulator" : (q.backend ?? "–"),
+                    q.status,
+                    percent(r.verification?.exact),
+                    percent(r.classical_mc),
+                    percent(r.quantum?.estimate),
+                    percent(r.verification?.absolute_error),
+                    q.qubit_count ?? "–",
+                    r.quantum?.state_prep_depth ?? "–",
+                    r.quantum ? `${r.quantum.execution_ms} ms` : "–",
+                    r.verification?.status ?? "–",
+                    new Date(q.created_at).toLocaleString(),
+                  ];
+                })}
+              empty="No experiments recorded yet."
+            />
+          </div>
         </Card>
       </>
     )}
@@ -816,8 +851,8 @@ export const About = () => (
         use an independent Poisson model. Only predictions issued before kickoff are scored.
       </Card>
       <Card title="Current limits">
-        No quantum engine is connected, and the prediction model has not yet shown skill. When the
-        database has no fixtures, the pages show labelled demo data.
+        Quantum experiments are simulator research only, and the prediction model has not yet shown
+        skill. When the database has no fixtures, the pages show labelled demo data.
       </Card>
       <Card title="Measuring quality">
         Accuracy counts how often the favoured outcome happened. The Brier score also penalises
