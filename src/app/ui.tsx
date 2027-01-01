@@ -1,4 +1,4 @@
-import { usePublished } from "./published-data";
+import { isStrong, usePublished } from "./published-data";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
@@ -222,6 +222,9 @@ export function Matches({ list }: { list: Match[] }) {
                 <span>Even: {pct(p.even_probability)}</span>
                 <span>Expected goals: {Number(p.expected_total).toFixed(2)}</span>
                 <span>Check: {p.verification_status}</span>
+                <strong className="col-span-2">
+                  {isStrong(p) ? "Strong pick: Over 1.5" : "No pick"}
+                </strong>
               </div>
             )}
             {m.prediction ? (

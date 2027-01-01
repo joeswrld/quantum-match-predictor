@@ -27,7 +27,12 @@ export function usePublished() {
   return latest;
 }
 
+export const STRONG = 0.8;
+export const isStrong = (p: Published) =>
+  p.verification_status === "PASS" && p.over_probability >= STRONG;
+
 export const FILTERS: Record<string, (p: Published) => boolean> = {
+  "Strong picks only": isStrong,
   "Over 1.5 at 75% or more": (p) => p.over_probability >= 0.75,
   "Under 1.5 at 35% or more": (p) => p.under_probability >= 0.35,
   "Odd more likely": (p) => p.odd_probability > p.even_probability,

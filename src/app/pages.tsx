@@ -1,4 +1,5 @@
 import { Calibration } from "./calibration";
+import { StrongestPick } from "./strongest";
 import { FILTERS, usePublished } from "./published-data";
 import { Published } from "./published";
 import { QuantumRun } from "./quantum-run";
@@ -162,6 +163,7 @@ export const AllMatches = () => {
     <Page title="All matches">
       {(d) => (
         <>
+          <StrongestPick matches={d.matches} />
           <div className="flex flex-wrap gap-2">
             <input
               className={input}
