@@ -16,12 +16,14 @@ import {
   User,
   History,
   CalendarClock,
+  Star,
 } from "lucide-react";
 import { scoreOf, useLive, useData, type Data, type Match } from "./data";
 import { pct } from "./math";
 
 const nav = [
   ["/", "Dashboard", LayoutDashboard],
+  ["/strong-picks", "Strong picks", Star],
   ["/yesterday", "Yesterday", History],
   ["/today", "Today", CalendarDays],
   ["/tomorrow", "Tomorrow", CalendarClock],
