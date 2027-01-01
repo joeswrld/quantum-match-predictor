@@ -4,3 +4,5 @@ qiskit-algorithms==0.4.0
 numpy
 scipy
 pytest
+fastapi
+uvicorn
