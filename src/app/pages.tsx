@@ -1,3 +1,6 @@
+import { Calibration } from "./calibration";
+import { FILTERS, usePublished } from "./published-data";
+import { Published } from "./published";
 import { QuantumRun } from "./quantum-run";
 import { Link } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
@@ -153,6 +156,8 @@ export const AllMatches = () => {
   const [date, setDate] = useState("");
   const [league, setLeague] = useState("");
   const [country, setCountry] = useState("");
+  const [market, setMarket] = useState("");
+  const published = usePublished();
   return (
     <Page title="All matches">
       {(d) => (
@@ -200,9 +205,21 @@ export const AllMatches = () => {
                   <option key={c}>{c}</option>
                 ))}
             </select>
+            <select
+              className={input}
+              aria-label="Prediction"
+              value={market}
+              onChange={(e) => setMarket(e.target.value)}
+            >
+              <option value="">All predictions</option>
+              {Object.keys(FILTERS).map((k) => (
+                <option key={k}>{k}</option>
+              ))}
+            </select>
             <button
               className={input}
               onClick={() => {
+                setMarket("");
                 setQ("");
                 setDate("");
                 setLeague("");
@@ -213,14 +230,15 @@ export const AllMatches = () => {
             </button>
           </div>
           <Timeline
-            key={[q, date, country, league].join("|")}
+            key={[q, date, country, league, market].join("|")}
             oneDay={!!date}
             list={d.matches.filter(
               (m) =>
                 `${title(m)} ${m.competition}`.toLowerCase().includes(q.toLowerCase()) &&
                 (!date || day(m.kickoff_at) === date) &&
                 (!country || countryOf(m.competition) === country) &&
-                (!league || m.competition === league),
+                (!league || m.competition === league) &&
+                (!market || (published.has(m.id) && FILTERS[market]!(published.get(m.id)!))),
             )}
           />
         </>
@@ -453,6 +471,7 @@ export const MatchDetails = ({ id }: { id: string }) => (
               Simulation laboratory
             </Link>
           </p>
+          <Published fixtureId={m.id} />
           <ModelPrediction fixtureId={m.id} kickoff={m.kickoff_at} />
           {model ? (
             <>
@@ -824,6 +843,7 @@ export const Performance = () => (
             />
           </Card>
           <ModelBacktest />
+          <Calibration />
           <Card title="Recorded model metrics">
             <Table
               head={["Metric", "Value", "Samples"]}

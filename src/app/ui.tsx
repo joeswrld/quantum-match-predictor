@@ -1,3 +1,4 @@
+import { usePublished } from "./published-data";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
@@ -175,11 +176,13 @@ export function Table({
 export function Matches({ list }: { list: Match[] }) {
   const [limit, setLimit] = useState(100);
   const { data: live } = useLive();
+  const published = usePublished();
   if (!list.length) return <Empty>No matches for this selection.</Empty>;
   return (
     <div className="grid gap-3 md:grid-cols-2">
       {list.slice(0, limit).map((m) => {
         const score = scoreOf(m, live?.get(m.id));
+        const p = published.get(m.id);
         return (
           <Link
             key={m.id}
@@ -211,6 +214,16 @@ export function Matches({ list }: { list: Match[] }) {
                 <span>{s ?? ""}</span>
               </div>
             ))}
+            {p && (
+              <div className="mt-2 grid grid-cols-2 gap-1 text-xs tabular-nums">
+                <span>Over 1.5: {pct(p.over_probability)}</span>
+                <span>Under 1.5: {pct(p.under_probability)}</span>
+                <span>Odd: {pct(p.odd_probability)}</span>
+                <span>Even: {pct(p.even_probability)}</span>
+                <span>Expected goals: {Number(p.expected_total).toFixed(2)}</span>
+                <span>Check: {p.verification_status}</span>
+              </div>
+            )}
             {m.prediction ? (
               <div className="mt-2 grid grid-cols-3 gap-2 text-center text-xs tabular-nums">
                 {(
