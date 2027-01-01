@@ -14,6 +14,7 @@ import { Route as AboutRouteImport } from './routes/about'
 import { Route as PerformanceRouteImport } from './routes/performance'
 import { Route as QuantumRouteImport } from './routes/quantum'
 import { Route as SimulationRouteImport } from './routes/simulation'
+import { Route as StrongPicksRouteImport } from './routes/strong-picks'
 import { Route as TodayRouteImport } from './routes/today'
 import { Route as TomorrowRouteImport } from './routes/tomorrow'
 import { Route as VerificationRouteImport } from './routes/verification'
@@ -48,6 +49,11 @@ const QuantumRoute = QuantumRouteImport.update({
 const SimulationRoute = SimulationRouteImport.update({
   id: '/simulation',
   path: '/simulation',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StrongPicksRoute = StrongPicksRouteImport.update({
+  id: '/strong-picks',
+  path: '/strong-picks',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TodayRoute = TodayRouteImport.update({
@@ -107,6 +113,7 @@ export interface FileRoutesByFullPath {
   '/performance': typeof PerformanceRoute
   '/quantum': typeof QuantumRoute
   '/simulation': typeof SimulationRoute
+  '/strong-picks': typeof StrongPicksRoute
   '/today': typeof TodayRoute
   '/tomorrow': typeof TomorrowRoute
   '/verification': typeof VerificationRoute
@@ -124,6 +131,7 @@ export interface FileRoutesByTo {
   '/performance': typeof PerformanceRoute
   '/quantum': typeof QuantumRoute
   '/simulation': typeof SimulationRoute
+  '/strong-picks': typeof StrongPicksRoute
   '/today': typeof TodayRoute
   '/tomorrow': typeof TomorrowRoute
   '/verification': typeof VerificationRoute
@@ -142,6 +150,7 @@ export interface FileRoutesById {
   '/performance': typeof PerformanceRoute
   '/quantum': typeof QuantumRoute
   '/simulation': typeof SimulationRoute
+  '/strong-picks': typeof StrongPicksRoute
   '/today': typeof TodayRoute
   '/tomorrow': typeof TomorrowRoute
   '/verification': typeof VerificationRoute
@@ -161,6 +170,7 @@ export interface FileRouteTypes {
     | '/performance'
     | '/quantum'
     | '/simulation'
+    | '/strong-picks'
     | '/today'
     | '/tomorrow'
     | '/verification'
@@ -178,6 +188,7 @@ export interface FileRouteTypes {
     | '/performance'
     | '/quantum'
     | '/simulation'
+    | '/strong-picks'
     | '/today'
     | '/tomorrow'
     | '/verification'
@@ -195,6 +206,7 @@ export interface FileRouteTypes {
     | '/performance'
     | '/quantum'
     | '/simulation'
+    | '/strong-picks'
     | '/today'
     | '/tomorrow'
     | '/verification'
@@ -213,6 +225,7 @@ export interface RootRouteChildren {
   PerformanceRoute: typeof PerformanceRoute
   QuantumRoute: typeof QuantumRoute
   SimulationRoute: typeof SimulationRoute
+  StrongPicksRoute: typeof StrongPicksRoute
   TodayRoute: typeof TodayRoute
   TomorrowRoute: typeof TomorrowRoute
   VerificationRoute: typeof VerificationRoute
@@ -260,6 +273,13 @@ declare module '@tanstack/react-router' {
       path: '/simulation'
       fullPath: '/simulation'
       preLoaderRoute: typeof SimulationRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/strong-picks': {
+      id: '/strong-picks'
+      path: '/strong-picks'
+      fullPath: '/strong-picks'
+      preLoaderRoute: typeof StrongPicksRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/today': {
@@ -341,6 +361,7 @@ const rootRouteChildren: RootRouteChildren = {
   PerformanceRoute: PerformanceRoute,
   QuantumRoute: QuantumRoute,
   SimulationRoute: SimulationRoute,
+  StrongPicksRoute: StrongPicksRoute,
   TodayRoute: TodayRoute,
   TomorrowRoute: TomorrowRoute,
   VerificationRoute: VerificationRoute,
