@@ -23,6 +23,10 @@ def read(path):
     with urllib.request.urlopen(request, timeout=30) as response:
         return json.load(response)
 
+@app.get("/")
+def root():
+    return {"service": "quantum-engine", "health": "/health", "run": "POST /run"}
+
 @app.get("/health")
 def health():
     return {"ok": True}
