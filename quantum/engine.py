@@ -25,7 +25,9 @@ def total_goals(lambda_home, lambda_away, rho=-0.08, bins=8):
     p = np.zeros(bins)
     for h in range(40):
         for a in range(40):
-            p[min(h + a, bins - 1)] += pmf(h, lh) * pmf(a, la) * tau.get((h, a), 1)
+            # the two tail states keep parity: 6 holds even totals from 6, 7 holds odd totals from 7
+            t = h + a
+            p[t if t < bins else bins - 2 + t % 2] += pmf(h, lh) * pmf(a, la) * tau.get((h, a), 1)
     return p / p.sum()
 
 def validate(probs):
@@ -39,14 +41,21 @@ def circuit(probs, event):
     qc = QuantumCircuit(4)
     qc.append(StatePreparation(np.sqrt(validate(probs))), [0, 1, 2])
     # under 1.5 means total 0 or 1, i.e. bits 1 and 2 are both 0
+    if event in ("odd", "even"):  # parity of the total is qubit 0
+        qc.cx(0, 3)
+        if event == "even":
+            qc.x(3)
+        return qc
+    if event not in ("over_1_5", "under_1_5"):
+        raise ValueError(f"unsupported event {event}")
     qc.x([1, 2]); qc.ccx(1, 2, 3); qc.x([1, 2])
     if event == "over_1_5":
         qc.x(3)
-    elif event != "under_1_5":
-        raise ValueError(f"unsupported event {event}")
     return qc
 
 def exact(probs, event):
+    if event in ("odd", "even"):
+        return float(validate(probs)[event == "odd"::2].sum())
     under = float(validate(probs)[:2].sum())
     return under if event == "under_1_5" else 1 - under
 
@@ -87,7 +96,9 @@ def verify(probs, event, result, tolerance=0.01, noise=0.0):
     state = Statevector(circuit(p, event))
     joint = state.probabilities()  # index bit 3 is the objective qubit
     marginal = joint[:8] + joint[8:]
-    truth = math.fsum(p[:2] if event == "under_1_5" else p[2:])
+    wanted = {"under_1_5": lambda t: t < 2, "over_1_5": lambda t: t >= 2,
+              "odd": lambda t: t % 2 == 1, "even": lambda t: t % 2 == 0}[event]
+    truth = math.fsum(p[t] for t in range(8) if wanted(t))
     lo, hi = result["interval"]
     error = abs(result["estimate"] - truth)
     checks = {

@@ -9,7 +9,7 @@ from quantum import engine
 
 def rows(fixture_id, name, lambda_home, lambda_away):
     out = []
-    for event in ("over_1_5", "under_1_5"):
+    for event in ("over_1_5", "under_1_5", "odd", "even"):
         r = engine.run(lambda_home, lambda_away, event)
         q, v = r.get("quantum", {}), r["verification"]
         out.append({
