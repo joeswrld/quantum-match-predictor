@@ -7,6 +7,7 @@ import { Card, Stats } from "./ui";
 const db = supabase as unknown as SupabaseClient;
 
 type Row = {
+  btts_yes_probability: number | null;
   over_probability: number;
   under_probability: number;
   odd_probability: number;
@@ -32,6 +33,8 @@ export function Published({ fixtureId }: { fixtureId: string }) {
         items={[
           ["Over 1.5", pct(p.over_probability)],
           ["Under 1.5", pct(p.under_probability)],
+          ["BTTS Yes", p.btts_yes_probability == null ? "–" : pct(p.btts_yes_probability)],
+          ["BTTS No", p.btts_yes_probability == null ? "–" : pct(1 - p.btts_yes_probability)],
           ["Odd goals", pct(p.odd_probability)],
           ["Even goals", pct(p.even_probability)],
           ["Expected goals", Number(p.expected_total).toFixed(2)],

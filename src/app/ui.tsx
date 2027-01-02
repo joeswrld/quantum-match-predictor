@@ -223,6 +223,12 @@ export function Matches({ list }: { list: Match[] }) {
                 )}
                 <span>Over 1.5: {pct(p.over_probability)}</span>
                 <span>Under 1.5: {pct(p.under_probability)}</span>
+                {p.btts_yes_probability != null && (
+                  <>
+                    <span>BTTS Yes: {pct(p.btts_yes_probability)}</span>
+                    <span>BTTS No: {pct(1 - p.btts_yes_probability)}</span>
+                  </>
+                )}
                 <span>Odd: {pct(p.odd_probability)}</span>
                 <span>Even: {pct(p.even_probability)}</span>
                 <span>Expected goals: {Number(p.expected_total).toFixed(2)}</span>
