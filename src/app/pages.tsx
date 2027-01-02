@@ -1,3 +1,4 @@
+import { Fits, MathReport } from "./fits";
 import { Calibration } from "./calibration";
 import { StrongestPick } from "./strongest";
 import { FILTERS, usePublished } from "./published-data";
@@ -474,6 +475,7 @@ export const MatchDetails = ({ id }: { id: string }) => (
             </Link>
           </p>
           <Published fixtureId={m.id} />
+          <MathReport fixtureId={m.id} />
           <ModelPrediction fixtureId={m.id} kickoff={m.kickoff_at} />
           {model ? (
             <>
@@ -846,6 +848,7 @@ export const Performance = () => (
           </Card>
           <ModelBacktest />
           <Calibration />
+          <Fits />
           <Card title="Recorded model metrics">
             <Table
               head={["Metric", "Value", "Samples"]}
