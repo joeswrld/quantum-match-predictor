@@ -1,3 +1,4 @@
+import { usePickResults } from "./pick-results";
 import { isStrong, isStrong05, usePublished } from "./published-data";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
@@ -179,6 +180,7 @@ export function Matches({ list }: { list: Match[] }) {
   const [limit, setLimit] = useState(100);
   const { data: live } = useLive();
   const published = usePublished();
+  const results = usePickResults();
   if (!list.length) return <Empty>No matches for this selection.</Empty>;
   return (
     <div className="grid gap-3 md:grid-cols-2">
@@ -240,6 +242,13 @@ export function Matches({ list }: { list: Match[] }) {
                 </strong>
               </div>
             )}
+            {results
+              .filter((r) => r.fixture_id === m.id)
+              .map((r) => (
+                <p key={r.market} className="text-xs font-semibold">
+                  {r.won ? "✅ Won" : "❌ Lost"}: strong pick {r.market}
+                </p>
+              ))}
             {m.prediction ? (
               <div className="mt-2 grid grid-cols-3 gap-2 text-center text-xs tabular-nums">
                 {(

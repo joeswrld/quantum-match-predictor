@@ -1,3 +1,4 @@
+import { TrackRecord } from "./pick-results";
 import type { Match } from "./data";
 import { isStrong, isStrong05, usePublished, type Published } from "./published-data";
 import { Matches, Page } from "./ui";
@@ -63,6 +64,7 @@ export const StrongPicks = () => (
           Verified upcoming picks, strongest first each day. In backtests, Over 0.5 picks at this
           level won about 96 times in 100 and Over 1.5 picks about 84. Some will still lose.
         </p>
+        <TrackRecord />
         {MARKETS.map((market) => (
           <section key={market.title} className="space-y-3">
             <h2 className="font-display text-xl font-bold">{market.title}</h2>
