@@ -1,5 +1,5 @@
 """Traceable prediction report: python -m mathengine.predict LAMBDA_HOME LAMBDA_AWAY [RUNS]"""
-import json, math, sys, time
+import json, math, os, sys, time, urllib.request
 from mathengine import core
 from quantum import engine
 
@@ -33,6 +33,18 @@ def predict(lh, la, runs=1_000_000, seed=7):
                         for e, q in quantum.items() if "quantum" in q},
             "verification": {**report, "gate": gate}}
 
+def save(fixture_id, report):
+    """Stores the report; needs SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY."""
+    key = os.environ["SUPABASE_SERVICE_ROLE_KEY"]
+    row = {"fixture_id": fixture_id, "engine_version": report["version"], "inputs": report["inputs"],
+           "outputs": report, "gate": report["verification"]["gate"]}
+    urllib.request.urlopen(urllib.request.Request(
+        f"{os.environ['SUPABASE_URL']}/rest/v1/mathematical_verification_reports", json.dumps(row).encode(),
+        {"apikey": key, "Authorization": f"Bearer {key}", "Content-Type": "application/json"}), timeout=30).close()
+
 if __name__ == "__main__":
     lh, la = map(float, sys.argv[1:3])
-    print(json.dumps(predict(lh, la, int(sys.argv[3]) if len(sys.argv) > 3 else 1_000_000)))
+    report = predict(lh, la, int(sys.argv[3]) if len(sys.argv) > 3 else 1_000_000)
+    if len(sys.argv) > 4:  # fixture id
+        save(sys.argv[4], report)
+    print(json.dumps(report))
